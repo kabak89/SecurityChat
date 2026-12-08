@@ -49,13 +49,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
-          cache-jdk: false
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: external
+          cache-provider: enhanced
           build-scan-publish: ${{ vars.GRADLE_BUILD_SCAN_TERMS_ACCEPTED == 'yes' }}
           build-scan-terms-of-use-url: https://gradle.com/terms-of-service
           build-scan-terms-of-use-agree: ${{ vars.GRADLE_BUILD_SCAN_TERMS_ACCEPTED }}
