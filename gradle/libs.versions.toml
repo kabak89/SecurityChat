@@ -16,7 +16,7 @@ activityCompose = "1.13.0"
 play-app-update = "2.1.0"
 firebase-bom = "34.17.0"
 google-services = "4.5.0"
-firebase-crashlytics-plugin = "3.0.7"
+firebase-crashlytics-plugin = "3.0.8"
 androidx-core = "1.19.0"
 androidx-work = "2.11.2"
 #android
