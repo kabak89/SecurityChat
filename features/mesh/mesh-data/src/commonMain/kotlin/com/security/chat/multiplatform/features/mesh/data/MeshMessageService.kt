@@ -77,6 +77,7 @@ public class MeshMessageService internal constructor(
     private val peerHellos = mutableMapOf<MeshPeer, MeshFrame.Hello>()
     private val sentHellos = mutableSetOf<MeshPeer>()
     private val sentFrames = mutableMapOf<ConnectedPeer, MutableSet<String>>()
+    private val deferredPacketHashesByPeer = mutableMapOf<String, MutableSet<String>>()
     private val pendingReceipts = mutableMapOf<String, SignedMeshData>()
     private val pendingAcknowledgements = Channel<PendingPacketAcknowledgement>(Channel.BUFFERED)
     private val outgoingRevision = MutableStateFlow(0L)
@@ -158,6 +159,7 @@ public class MeshMessageService internal constructor(
                         meshDeviceId = null
                         sentHellos.clear()
                         sentFrames.clear()
+                        deferredPacketHashesByPeer.clear()
                         pendingReceipts.clear()
                         log.d { "Cleared the mesh device ID, message queue and receipt history for sign-out" }
                     }
@@ -234,6 +236,10 @@ public class MeshMessageService internal constructor(
 
             val connectedPeers = mutableListOf<ConnectedPeer>()
             val pendingTransfers = outgoingPackets + relayPackets
+            val pendingPacketHashes =
+                (packets + outgoingPackets).mapTo(mutableSetOf()) { it.packetHash }
+            deferredPacketHashesByPeer.values.forEach { it.retainAll(pendingPacketHashes) }
+            deferredPacketHashesByPeer.entries.removeAll { it.value.isEmpty() }
             val peerBacklogs = mutableListOf<Sequence<ExchangeTransfer>>()
             for (peer in peers) {
                 if (!isCurrentSession(ownerId, originDeviceId)) return
@@ -247,10 +253,20 @@ public class MeshMessageService internal constructor(
                     val target = ConnectedPeer(peer, peerId)
                     sentFrames.keys.removeAll { it.peer == peer && it != target }
                     val receipts = prepareReceiptBatches(target, packets)
+                    val deferredPacketHashes = deferredPacketHashesByPeer[peerId].orEmpty()
+                    if (deferredPacketHashes.isNotEmpty()) {
+                        log.d {
+                            "Prioritizing other mesh packets after previous failures " +
+                                    "(peer=${peerId.take(8)}, deferred=${deferredPacketHashes.size})"
+                        }
+                    }
+                    val transfers =
+                        receipts + pendingTransfers.map { ExchangeTransfer.Message(target, it) }
+                    val orderedTransfers = transfers.sortedBy { transfer ->
+                        if (transfer.packetHashes.any { it in deferredPacketHashes }) 1 else 0
+                    }
                     connectedPeers += target
-                    peerBacklogs += receipts.asSequence() +
-                            pendingTransfers.asSequence()
-                                .map { ExchangeTransfer.Message(target, it) }
+                    peerBacklogs += orderedTransfers.asSequence()
                 }
             }
             val skippedPreviouslySent = sendTransfers(
@@ -743,6 +759,19 @@ public class MeshMessageService internal constructor(
             }
             if (!peerStillCurrent) {
                 failedPeers += transfer.target
+                val deferred = deferredPacketHashesByPeer.getOrPut(transfer.target.deviceId) {
+                    mutableSetOf()
+                }
+                if (deferred.addAll(transfer.packetHashes)) {
+                    log.d {
+                        "Deferred BLE transfer after peer session changed " +
+                                "(packets=${transfer.packetHashes.size}, peer=${
+                                    transfer.target.deviceId.take(
+                                        8,
+                                    )
+                                })"
+                    }
+                }
                 continue
             }
             preferFresh = !useFresh
@@ -756,7 +785,27 @@ public class MeshMessageService internal constructor(
                         }
                     }
                 }
-            if (skipped == null) failedPeers += transfer.target
+            if (skipped == null) {
+                failedPeers += transfer.target
+                val deferred = deferredPacketHashesByPeer.getOrPut(transfer.target.deviceId) {
+                    mutableSetOf()
+                }
+                if (deferred.addAll(transfer.packetHashes)) {
+                    log.d {
+                        "Deferred failed BLE transfer for next exchange " +
+                                "(packets=${transfer.packetHashes.size}, peer=${
+                                    transfer.target.deviceId.take(
+                                        8,
+                                    )
+                                })"
+                    }
+                }
+            } else {
+                deferredPacketHashesByPeer[transfer.target.deviceId]?.let { deferred ->
+                    deferred.removeAll(transfer.packetHashes.toSet())
+                    if (deferred.isEmpty()) deferredPacketHashesByPeer.remove(transfer.target.deviceId)
+                }
+            }
             if (skipped == true) skippedPreviouslySent++
         }
         return skippedPreviouslySent
@@ -1051,12 +1100,17 @@ public class MeshMessageService internal constructor(
 
     private sealed interface ExchangeTransfer {
         val target: ConnectedPeer
+        val packetHashes: List<String>
 
         data class Message(override val target: ConnectedPeer, val row: MeshPacketRow) :
-            ExchangeTransfer
+            ExchangeTransfer {
+            override val packetHashes: List<String> get() = listOf(row.packetHash)
+        }
 
         data class Receipts(override val target: ConnectedPeer, val rows: List<MeshPacketRow>) :
-            ExchangeTransfer
+            ExchangeTransfer {
+            override val packetHashes: List<String> get() = rows.map { it.packetHash }
+        }
     }
 
     private class PendingPacketAcknowledgement(

@@ -164,4 +164,4 @@ WHERE MessageTable.authorId = :userId
       AND PendingMessageDeletions.messageId = MessageTable.id
       AND PendingMessageDeletions.authorId = MessageTable.authorId
   )
-ORDER BY MessageTable.timestamp ASC, MessageTable.id ASC;
+ORDER BY MessageTable.timestamp DESC, MessageTable.id DESC;

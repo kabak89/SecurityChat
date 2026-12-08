@@ -73,13 +73,14 @@ internal class MeshGattClient(
             }
             if (!accepted) {
                 logManager.e("Android rejected GATT write submission (session=${peer.sessionId}, ${payload.meshFrameDetails()})")
+                close()
             }
             check(accepted) { "Bluetooth rejected the mesh write" }
             val status = withTimeoutOrNull(WRITE_TIMEOUT_MS) { result.await() }
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 logManager.e("Android GATT write failed (session=${peer.sessionId}, ${payload.meshFrameDetails()}, status=$status)")
+                close()
             }
-            if (status == null) close()
             check(status == BluetoothGatt.GATT_SUCCESS) { "Mesh GATT write failed: $status" }
         } finally {
             pendingWrite = null
