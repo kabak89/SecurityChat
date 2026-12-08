@@ -44,7 +44,7 @@
     <string name="notifications_bluetooth_location_restricted_title">Доступ к местоположению не разрешён</string>
     <string name="notifications_bluetooth_location_restricted_message">Разрешите доступ к местоположению в настройках приложения, чтобы искать устройства поблизости по Bluetooth.</string>
     <string name="notifications_bluetooth_background_title">Фоновый поиск по Bluetooth</string>
-    <string name="notifications_bluetooth_background_description">Для поиска устройств поблизости, когда Paranoya работает в фоне, Android требует доступ к местоположению. Выберите «Разрешать всегда» в системном диалоге или в разделе «Разрешения → Местоположение» в настройках приложения.</string>
+    <string name="notifications_bluetooth_background_description">На Android 10 и 11 Paranoya использует разрешение на доступ к местоположению в фоне только для поиска устройств Paranoya поблизости по Bluetooth и подключения к ним для обмена сообщениями в mesh-сети, когда приложение работает в фоне или не используется. Приложение не считывает GPS-координаты, не собирает и не хранит данные о вашем физическом местоположении, не отправляет их на серверы Paranoya и не передаёт третьим лицам. Разрешение можно не выдавать, но тогда поиск устройств по Bluetooth в фоне работать не будет.</string>
     <string name="notifications_bluetooth_background_allowed">Фоновый поиск разрешён.</string>
     <string name="notifications_bluetooth_background_not_allowed">Фоновый поиск не разрешён.</string>
     <string name="notifications_bluetooth_background_grant">Разрешить фоновый поиск</string>
@@ -100,7 +100,7 @@
     <string name="notification_permission_bluetooth_do_not_grant">Продолжить без Bluetooth</string>
     <string name="notification_permission_bluetooth_location_description">Bluetooth позволяет Paranoya обмениваться данными с устройствами поблизости без интернета. На этой версии Android для поиска устройств нужен доступ к местоположению.\n\nРазрешение можно изменить в настройках в любой момент.</string>
     <string name="notification_permission_bluetooth_location_grant">Разрешить геолокацию</string>
-    <string name="notification_permission_bluetooth_background_description">Для поиска устройств по Bluetooth, когда Paranoya работает в фоне, Android требует доступ к местоположению. Выберите «Разрешать всегда» в системном диалоге или в разделе «Разрешения → Местоположение» в настройках приложения. Этот шаг можно пропустить.</string>
+    <string name="notification_permission_bluetooth_background_description">На Android 10 и 11 Paranoya использует разрешение на доступ к местоположению в фоне только для поиска устройств Paranoya поблизости по Bluetooth и подключения к ним для обмена сообщениями в mesh-сети, когда приложение работает в фоне или не используется. Приложение не считывает GPS-координаты, не собирает и не хранит данные о вашем физическом местоположении, не отправляет их на серверы Paranoya и не передаёт третьим лицам. Разрешение можно не выдавать, но тогда поиск устройств по Bluetooth в фоне работать не будет.</string>
     <string name="notification_permission_bluetooth_background_grant">Разрешить фоновый поиск</string>
     <string name="notification_permission_bluetooth_background_do_not_grant">Продолжить без фонового поиска</string>
 
