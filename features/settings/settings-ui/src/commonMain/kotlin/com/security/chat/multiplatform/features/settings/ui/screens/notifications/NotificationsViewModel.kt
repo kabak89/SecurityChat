@@ -19,9 +19,6 @@ internal class NotificationsViewModel(
         add(Permission.Notifications)
         if (deviceInfoManager.getPlatform() != Platform.Desktop) {
             add(Permission.Bluetooth)
-            if (permissionsManager.bluetoothScanRequiresBackgroundLocation()) {
-                add(Permission.BluetoothBackgroundLocation)
-            }
         }
     }
     private var permissionCheckJob: Job? = null
@@ -61,12 +58,6 @@ internal class NotificationsViewModel(
         if (currentViewState.allowedPermissions[permission] != false ||
             currentViewState.permissionRequestInProgress != null
         ) return
-        if (permission == Permission.BluetoothBackgroundLocation &&
-            currentViewState.allowedPermissions[Permission.Bluetooth] != true
-        ) {
-            return
-        }
-
         updateState { it.copy(permissionRequestInProgress = permission) }
         sendEvent(NotificationsEvent.RequestPermission(permission))
     }
@@ -99,5 +90,5 @@ internal class NotificationsViewModel(
 }
 
 private fun Permission.affectsBluetooth(): Boolean {
-    return this == Permission.Bluetooth || this == Permission.BluetoothBackgroundLocation
+    return this == Permission.Bluetooth
 }

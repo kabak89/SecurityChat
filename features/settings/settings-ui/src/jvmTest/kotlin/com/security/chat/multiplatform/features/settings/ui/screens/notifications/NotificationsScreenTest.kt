@@ -32,11 +32,4 @@ class NotificationsScreenTest : ScreenshotTestBase() {
             NotificationsScreenBluetoothLocationPreview()
         }
     }
-
-    @Test
-    fun `Bluetooth background permission settings preview`() {
-        runScreenshotTest(screenshotName = "NotificationsScreenBluetoothBackgroundPreview") {
-            NotificationsScreenBluetoothBackgroundPreview()
-        }
-    }
 }

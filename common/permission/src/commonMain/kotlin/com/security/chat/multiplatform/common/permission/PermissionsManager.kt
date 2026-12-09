@@ -13,8 +13,6 @@ public interface PermissionsManager {
         isPermissionAllowed(permission)
 
     public fun openAppSettings()
-
-    public fun bluetoothScanRequiresBackgroundLocation(): Boolean = false
 }
 
 @Composable

@@ -53,10 +53,6 @@ internal actual class PermissionsManagerImpl : PermissionsManager, KoinComponent
             AllowanceResult.Restricted
         }
     }
-
-    override fun bluetoothScanRequiresBackgroundLocation(): Boolean {
-        return Permission.BluetoothBackgroundLocation.toAndroid().isNotEmpty()
-    }
 }
 
 private const val LOCAL_NETWORK_PERMISSION_MIN_SDK: Int = 37

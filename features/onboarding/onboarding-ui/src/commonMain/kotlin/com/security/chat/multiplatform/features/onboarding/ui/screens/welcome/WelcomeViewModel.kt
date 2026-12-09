@@ -33,18 +33,12 @@ internal class WelcomeViewModel(
         if (permissionCheck?.isActive == true) return
         permissionCheck = viewModelScope.launch {
             if (permissionsManager.checkPermission(Permission.Notifications) == AllowanceResult.Restricted ||
-                permissionsManager.checkPermission(Permission.Bluetooth) == AllowanceResult.Restricted ||
-                needsBluetoothBackgroundLocation()
+                permissionsManager.checkPermission(Permission.Bluetooth) == AllowanceResult.Restricted
             ) {
                 sendEvent(WelcomeEvent.RequestPermissions)
             } else {
                 onboardingModel.finishOnboarding.start()
             }
         }
-    }
-
-    private suspend fun needsBluetoothBackgroundLocation(): Boolean {
-        return permissionsManager.bluetoothScanRequiresBackgroundLocation() &&
-                permissionsManager.checkPermission(Permission.BluetoothBackgroundLocation) == AllowanceResult.Restricted
     }
 }

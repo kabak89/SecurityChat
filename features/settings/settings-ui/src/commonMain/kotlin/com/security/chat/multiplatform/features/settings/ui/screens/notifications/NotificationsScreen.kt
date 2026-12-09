@@ -13,10 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,14 +42,6 @@ import securitychat.common.icons_kit.generated.resources.ic_back
 import securitychat.common.localization.generated.resources.common_cancel
 import securitychat.common.localization.generated.resources.notifications_allowed
 import securitychat.common.localization.generated.resources.notifications_bluetooth_allowed
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_allowed
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_description
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_continue
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_message
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_title
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_grant
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_not_allowed
-import securitychat.common.localization.generated.resources.notifications_bluetooth_background_title
 import securitychat.common.localization.generated.resources.notifications_bluetooth_description
 import securitychat.common.localization.generated.resources.notifications_bluetooth_grant
 import securitychat.common.localization.generated.resources.notifications_bluetooth_location_allowed
@@ -95,27 +83,12 @@ internal fun NotificationsScreen(
         } else {
             null
         }
-        val backgroundLocationLauncher =
-            if (Permission.BluetoothBackgroundLocation in state.permissions) {
-                createLauncher(
-                    permission = Permission.BluetoothBackgroundLocation,
-                    onResult = {
-                        vm.onPermissionResult(
-                            Permission.BluetoothBackgroundLocation,
-                            it,
-                        )
-                    },
-                )
-            } else {
-                null
-            }
         SingleEventEffect(sideEffectFlow = vm.viewEvent) { event ->
             when (event) {
                 is NotificationsEvent.RequestPermission -> {
                     when (event.permission) {
                         Permission.Notifications -> notificationsLauncher.request()
                         Permission.Bluetooth -> bluetoothLauncher?.request()
-                        Permission.BluetoothBackgroundLocation -> backgroundLocationLauncher?.request()
                         else -> Unit
                     }
                 }
@@ -163,17 +136,6 @@ internal fun NotificationsScreenBluetoothLocationPreview() {
     )
 }
 
-@Preview
-@Composable
-internal fun NotificationsScreenBluetoothBackgroundPreview() {
-    PermissionsPreview(
-        isAllowed = false,
-        restrictedPermission = null,
-        locationRequiredForBluetoothScan = true,
-        showBackgroundLocation = true,
-    )
-}
-
 @Composable
 private fun NotificationsScreenContent(
     modifier: Modifier,
@@ -184,7 +146,6 @@ private fun NotificationsScreenContent(
     onOpenSettingsClicked: () -> Unit,
     onDismissDialog: () -> Unit,
 ) {
-    var showBackgroundLocationDisclosure by remember { mutableStateOf(false) }
     val hazeState = rememberHazeState()
     Box(
         modifier = modifier.background(AppTheme.colors.backgroundPrimary),
@@ -217,35 +178,22 @@ private fun NotificationsScreenContent(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 state.permissions.forEach { permission ->
-                    if (permission == Permission.BluetoothBackgroundLocation &&
-                        state.allowedPermissions[Permission.Bluetooth] != true
-                    ) {
-                        return@forEach
-                    }
                     PermissionSection(
                         permission = permission,
                         state = state,
                         locationRequiredForBluetoothScan = locationRequiredForBluetoothScan,
-                        onAllowClicked = {
-                            if (permission == Permission.BluetoothBackgroundLocation) {
-                                showBackgroundLocationDisclosure = true
-                            } else {
-                                onAllowClicked(permission)
-                            }
-                        },
+                        onAllowClicked = { onAllowClicked(permission) },
                     )
                 }
             }
         }
         state.restrictedPermission?.let { permission ->
             val isBluetooth = permission == Permission.Bluetooth
-            val isBackgroundLocation = permission == Permission.BluetoothBackgroundLocation
             val requestsLocation = isBluetooth && locationRequiredForBluetoothScan
             AlertDialogComponent(
                 content = AlertDialogContent(
                     title = resPrintableText(
                         when {
-                            isBackgroundLocation -> StringRes.notifications_bluetooth_background_title
                             requestsLocation -> StringRes.notifications_bluetooth_location_restricted_title
                             isBluetooth -> StringRes.notifications_bluetooth_restricted_title
                             else -> StringRes.notifications_restricted_title
@@ -253,7 +201,6 @@ private fun NotificationsScreenContent(
                     ),
                     message = resPrintableText(
                         when {
-                            isBackgroundLocation -> StringRes.notifications_bluetooth_background_description
                             requestsLocation -> StringRes.notifications_bluetooth_location_restricted_message
                             isBluetooth -> StringRes.notifications_bluetooth_restricted_message
                             else -> StringRes.notifications_restricted_message
@@ -268,27 +215,6 @@ private fun NotificationsScreenContent(
                 hazeState = hazeState,
             )
         }
-        if (showBackgroundLocationDisclosure) {
-            AlertDialogComponent(
-                title = stringResource(
-                    StringRes.notifications_bluetooth_background_disclosure_title,
-                ),
-                message = stringResource(
-                    StringRes.notifications_bluetooth_background_disclosure_message,
-                ),
-                positiveButtonText = stringResource(
-                    StringRes.notifications_bluetooth_background_disclosure_continue,
-                ),
-                negativeButtonText = stringResource(StringRes.common_cancel),
-                hazeState = hazeState,
-                onDismissRequest = { showBackgroundLocationDisclosure = false },
-                onPositiveButtonClicked = {
-                    showBackgroundLocationDisclosure = false
-                    onAllowClicked(Permission.BluetoothBackgroundLocation)
-                },
-                onNegativeButtonClicked = { showBackgroundLocationDisclosure = false },
-            )
-        }
     }
 }
 
@@ -300,13 +226,11 @@ private fun PermissionSection(
     onAllowClicked: () -> Unit,
 ) {
     val isBluetooth = permission == Permission.Bluetooth
-    val isBackgroundLocation = permission == Permission.BluetoothBackgroundLocation
     val requestsLocation = isBluetooth && locationRequiredForBluetoothScan
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(
                 when {
-                    isBackgroundLocation -> StringRes.notifications_bluetooth_background_title
                     isBluetooth -> StringRes.notifications_bluetooth_title
                     else -> StringRes.notifications_section_title
                 },
@@ -317,7 +241,6 @@ private fun PermissionSection(
         Text(
             text = stringResource(
                 when {
-                    isBackgroundLocation -> StringRes.notifications_bluetooth_background_description
                     requestsLocation -> StringRes.notifications_bluetooth_location_description
                     isBluetooth -> StringRes.notifications_bluetooth_description
                     else -> StringRes.notifications_description
@@ -328,8 +251,6 @@ private fun PermissionSection(
         )
         val isAllowed = state.allowedPermissions[permission] ?: return@Column
         val status = when {
-            isBackgroundLocation && isAllowed -> StringRes.notifications_bluetooth_background_allowed
-            isBackgroundLocation -> StringRes.notifications_bluetooth_background_not_allowed
             requestsLocation && isAllowed -> StringRes.notifications_bluetooth_location_allowed
             requestsLocation -> StringRes.notifications_bluetooth_location_not_allowed
             isBluetooth && isAllowed -> StringRes.notifications_bluetooth_allowed
@@ -348,7 +269,6 @@ private fun PermissionSection(
                 content = ButtonContent.Text(
                     text = stringResource(
                         when {
-                            isBackgroundLocation -> StringRes.notifications_bluetooth_background_grant
                             requestsLocation -> StringRes.notifications_bluetooth_location_grant
                             isBluetooth -> StringRes.notifications_bluetooth_grant
                             else -> StringRes.notifications_grant
@@ -367,21 +287,17 @@ private fun PermissionsPreview(
     isAllowed: Boolean,
     restrictedPermission: Permission?,
     locationRequiredForBluetoothScan: Boolean = false,
-    showBackgroundLocation: Boolean = false,
 ) {
     val permissions = buildList {
         add(Permission.Notifications)
         add(Permission.Bluetooth)
-        if (showBackgroundLocation) add(Permission.BluetoothBackgroundLocation)
     }
     AppTheme {
         NotificationsScreenContent(
             modifier = Modifier.fillMaxSize(),
             state = NotificationsState(
                 permissions = permissions,
-                allowedPermissions = permissions.associateWith {
-                    isAllowed || (showBackgroundLocation && it == Permission.Bluetooth)
-                },
+                allowedPermissions = permissions.associateWith { isAllowed },
                 permissionRequestInProgress = null,
                 restrictedPermission = restrictedPermission,
             ),

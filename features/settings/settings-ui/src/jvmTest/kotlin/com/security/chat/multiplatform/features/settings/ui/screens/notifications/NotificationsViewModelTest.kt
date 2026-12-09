@@ -239,34 +239,6 @@ class NotificationsViewModelTest {
         )
     }
 
-    @Test
-    fun `background scanning requires foreground location and restarts mesh when granted`() =
-        runTest {
-            permissionsManager.requiresBackgroundLocation = true
-            createViewModel()
-            val events = observeViewModel()
-            val backgroundLocation = Permission.BluetoothBackgroundLocation
-            viewModel.onViewActive()
-
-            viewModel.onAllowClicked(backgroundLocation)
-            assertTrue(events.isEmpty())
-
-            permissionsManager.bluetoothAllowance = AllowanceResult.Allowed
-            viewModel.onViewActive()
-            viewModel.onAllowClicked(backgroundLocation)
-            viewModel.onPermissionResult(backgroundLocation, AllowanceResult.Allowed)
-
-            assertEquals(true, viewModel.viewState.value.allowedPermissions[backgroundLocation])
-            assertEquals(
-                listOf(
-                    NotificationsEvent.BluetoothAllowed,
-                    NotificationsEvent.RequestPermission(backgroundLocation),
-                    NotificationsEvent.BluetoothAllowed,
-                ),
-                events,
-            )
-        }
-
     private fun createViewModel() {
         viewModel = NotificationsViewModel(
             permissionsManager = permissionsManager,
@@ -294,7 +266,6 @@ class NotificationsViewModelTest {
 
         var allowance: AllowanceResult = AllowanceResult.Restricted
         var bluetoothAllowance: AllowanceResult = AllowanceResult.Restricted
-        var requiresBackgroundLocation = false
         var pendingCheck: CompletableDeferred<AllowanceResult>? = null
         var settingsOpened = 0
 
@@ -305,7 +276,6 @@ class NotificationsViewModelTest {
             return when (permission) {
                 Permission.Notifications -> pendingCheck?.await() ?: allowance
                 Permission.Bluetooth -> bluetoothAllowance
-                Permission.BluetoothBackgroundLocation -> AllowanceResult.Restricted
                 else -> error("Unexpected permission: $permission")
             }
         }
@@ -314,6 +284,5 @@ class NotificationsViewModelTest {
             settingsOpened++
         }
 
-        override fun bluetoothScanRequiresBackgroundLocation(): Boolean = requiresBackgroundLocation
     }
 }

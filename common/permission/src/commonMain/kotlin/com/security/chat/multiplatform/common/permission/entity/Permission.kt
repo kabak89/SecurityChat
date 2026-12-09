@@ -8,5 +8,4 @@ public enum class Permission {
     RecordAudio,
     LocalNetwork,
     Bluetooth,
-    BluetoothBackgroundLocation,
 }

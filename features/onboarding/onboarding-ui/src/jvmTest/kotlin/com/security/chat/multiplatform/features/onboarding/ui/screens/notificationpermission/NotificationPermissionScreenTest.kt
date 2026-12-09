@@ -25,11 +25,4 @@ class NotificationPermissionScreenTest : ScreenshotTestBase() {
             BluetoothLocationPermissionScreenPreview()
         }
     }
-
-    @Test
-    fun `Bluetooth background permission onboarding preview`() {
-        runScreenshotTest(screenshotName = "BluetoothBackgroundPermissionScreenPreview") {
-            BluetoothBackgroundPermissionScreenPreview()
-        }
-    }
 }

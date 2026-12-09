@@ -53,7 +53,7 @@ internal class NotificationPermissionViewModel(
         if (permission == Permission.Notifications && allowance == AllowanceResult.Restricted) {
             showNotificationRestrictionDialog()
         } else {
-            advanceAfter(permission, allowance)
+            advanceAfter(permission)
         }
     }
 
@@ -68,37 +68,25 @@ internal class NotificationPermissionViewModel(
                 ),
                 positiveButtonText = resPrintableText(StringRes.common_ok),
             ),
-            dismissAction = { advanceAfter(Permission.Notifications, AllowanceResult.Restricted) },
-            positiveAction = { advanceAfter(Permission.Notifications, AllowanceResult.Restricted) },
+            dismissAction = { advanceAfter(Permission.Notifications) },
+            positiveAction = { advanceAfter(Permission.Notifications) },
         )
         updateState { it.copy(alertDialogDescriptor = alertDialogDescriptor) }
     }
 
-    private fun advanceAfter(permission: Permission, allowance: AllowanceResult) {
+    private fun advanceAfter(permission: Permission) {
         if (currentViewState.permission != permission) return
         updateState { it.copy(permission = null, alertDialogDescriptor = null) }
-        when {
-            permission == Permission.Notifications -> viewModelScope.launch { showBluetoothOrFinish() }
-            permission == Permission.Bluetooth && allowance == AllowanceResult.Allowed ->
-                viewModelScope.launch { showBackgroundLocationOrFinish() }
-
-            else -> onboardingModel.finishOnboarding.start()
+        if (permission == Permission.Notifications) {
+            viewModelScope.launch { showBluetoothOrFinish() }
+        } else {
+            onboardingModel.finishOnboarding.start()
         }
     }
 
     private suspend fun showBluetoothOrFinish() {
         if (permissionsManager.checkPermission(Permission.Bluetooth) == AllowanceResult.Restricted) {
             updateState { it.copy(permission = Permission.Bluetooth) }
-        } else {
-            showBackgroundLocationOrFinish()
-        }
-    }
-
-    private suspend fun showBackgroundLocationOrFinish() {
-        if (permissionsManager.bluetoothScanRequiresBackgroundLocation() &&
-            permissionsManager.checkPermission(Permission.BluetoothBackgroundLocation) == AllowanceResult.Restricted
-        ) {
-            updateState { it.copy(permission = Permission.BluetoothBackgroundLocation) }
         } else {
             onboardingModel.finishOnboarding.start()
         }

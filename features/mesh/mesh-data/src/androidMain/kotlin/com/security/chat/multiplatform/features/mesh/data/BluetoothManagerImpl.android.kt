@@ -174,8 +174,7 @@ internal actual class BluetoothManagerImpl actual constructor(
     }
 
     private fun canScanInBackground(): Boolean {
-        return Build.VERSION.SDK_INT !in Build.VERSION_CODES.Q..Build.VERSION_CODES.R ||
-                hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        return Build.VERSION.SDK_INT !in Build.VERSION_CODES.Q..Build.VERSION_CODES.R
     }
 
     private fun hasPermission(permission: String): Boolean {
@@ -232,7 +231,7 @@ internal actual class BluetoothManagerImpl actual constructor(
             val filter = ScanFilter.Builder().setServiceUuid(SERVICE_PARCEL_UUID).build()
             val settings = ScanSettings.Builder().build()
             if (pendingIntent == null) {
-                logManager.d { "Android mesh using BLE scan callback without background location" }
+                logManager.d { "Android mesh using BLE scan callback" }
                 scanner.startScan(listOf(filter), settings, this)
             } else {
                 logManager.d { "Android mesh requesting background BLE scan (service=$SERVICE_UUID)" }
