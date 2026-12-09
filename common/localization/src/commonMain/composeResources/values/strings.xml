@@ -44,7 +44,10 @@
     <string name="notifications_bluetooth_location_restricted_title">Location access is not allowed</string>
     <string name="notifications_bluetooth_location_restricted_message">Allow location access in the app settings to find nearby devices over Bluetooth.</string>
     <string name="notifications_bluetooth_background_title">Background Bluetooth scanning</string>
-    <string name="notifications_bluetooth_background_description">On Android 10 and 11, Paranoya uses the background location permission only to find and connect to nearby Paranoya devices over Bluetooth for mesh messaging when the app is in the background or not in use. It does not read GPS coordinates or collect, store, send to its servers, or share your physical location data. You can skip this permission, but nearby-device discovery will not work in the background.</string>
+    <string name="notifications_bluetooth_background_description">Background Bluetooth scanning helps Paranoya find nearby devices and keep mesh messaging available when the app is not in use.</string>
+    <string name="notifications_bluetooth_background_disclosure_title">Background location for mesh messaging</string>
+    <string name="notifications_bluetooth_background_disclosure_message">On Android 10 and 11, Paranoya uses location access in the background to find nearby Paranoya devices and connect to them over Bluetooth for mesh messaging when the app is not in use. Paranoya does not read GPS coordinates or collect, store, send, or share your physical location.</string>
+    <string name="notifications_bluetooth_background_disclosure_continue">Continue</string>
     <string name="notifications_bluetooth_background_allowed">Background scanning is allowed.</string>
     <string name="notifications_bluetooth_background_not_allowed">Background scanning is not allowed.</string>
     <string name="notifications_bluetooth_background_grant">Allow background scanning</string>
@@ -100,7 +103,10 @@
     <string name="notification_permission_bluetooth_do_not_grant">Continue without Bluetooth</string>
     <string name="notification_permission_bluetooth_location_description">Bluetooth lets Paranoya exchange data with nearby devices without an internet connection. On this version of Android, finding nearby devices requires location access.\n\nYou can change this permission anytime in settings.</string>
     <string name="notification_permission_bluetooth_location_grant">Allow location access</string>
-    <string name="notification_permission_bluetooth_background_description">On Android 10 and 11, Paranoya uses the background location permission only to find and connect to nearby Paranoya devices over Bluetooth for mesh messaging when the app is in the background or not in use. It does not read GPS coordinates or collect, store, send to its servers, or share your physical location data. You can skip this permission, but nearby-device discovery will not work in the background.</string>
+    <string name="notification_permission_bluetooth_background_description">Background Bluetooth scanning helps Paranoya find nearby devices and keep mesh messaging available when the app is not in use.</string>
+    <string name="notification_permission_bluetooth_background_disclosure_title">Background location for mesh messaging</string>
+    <string name="notification_permission_bluetooth_background_disclosure_message">On Android 10 and 11, Paranoya uses location access in the background to find nearby Paranoya devices and connect to them over Bluetooth for mesh messaging when the app is not in use. Paranoya does not read GPS coordinates or collect, store, send, or share your physical location.</string>
+    <string name="notification_permission_bluetooth_background_disclosure_continue">Continue</string>
     <string name="notification_permission_bluetooth_background_grant">Allow background scanning</string>
     <string name="notification_permission_bluetooth_background_do_not_grant">Continue without background scanning</string>
 

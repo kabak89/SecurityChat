@@ -13,6 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +48,9 @@ import securitychat.common.localization.generated.resources.notifications_allowe
 import securitychat.common.localization.generated.resources.notifications_bluetooth_allowed
 import securitychat.common.localization.generated.resources.notifications_bluetooth_background_allowed
 import securitychat.common.localization.generated.resources.notifications_bluetooth_background_description
+import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_continue
+import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_message
+import securitychat.common.localization.generated.resources.notifications_bluetooth_background_disclosure_title
 import securitychat.common.localization.generated.resources.notifications_bluetooth_background_grant
 import securitychat.common.localization.generated.resources.notifications_bluetooth_background_not_allowed
 import securitychat.common.localization.generated.resources.notifications_bluetooth_background_title
@@ -177,6 +184,7 @@ private fun NotificationsScreenContent(
     onOpenSettingsClicked: () -> Unit,
     onDismissDialog: () -> Unit,
 ) {
+    var showBackgroundLocationDisclosure by remember { mutableStateOf(false) }
     val hazeState = rememberHazeState()
     Box(
         modifier = modifier.background(AppTheme.colors.backgroundPrimary),
@@ -218,7 +226,13 @@ private fun NotificationsScreenContent(
                         permission = permission,
                         state = state,
                         locationRequiredForBluetoothScan = locationRequiredForBluetoothScan,
-                        onAllowClicked = { onAllowClicked(permission) },
+                        onAllowClicked = {
+                            if (permission == Permission.BluetoothBackgroundLocation) {
+                                showBackgroundLocationDisclosure = true
+                            } else {
+                                onAllowClicked(permission)
+                            }
+                        },
                     )
                 }
             }
@@ -252,6 +266,27 @@ private fun NotificationsScreenContent(
                 onPositiveButtonClicked = onOpenSettingsClicked,
                 onNegativeButtonClicked = onDismissDialog,
                 hazeState = hazeState,
+            )
+        }
+        if (showBackgroundLocationDisclosure) {
+            AlertDialogComponent(
+                title = stringResource(
+                    StringRes.notifications_bluetooth_background_disclosure_title,
+                ),
+                message = stringResource(
+                    StringRes.notifications_bluetooth_background_disclosure_message,
+                ),
+                positiveButtonText = stringResource(
+                    StringRes.notifications_bluetooth_background_disclosure_continue,
+                ),
+                negativeButtonText = stringResource(StringRes.common_cancel),
+                hazeState = hazeState,
+                onDismissRequest = { showBackgroundLocationDisclosure = false },
+                onPositiveButtonClicked = {
+                    showBackgroundLocationDisclosure = false
+                    onAllowClicked(Permission.BluetoothBackgroundLocation)
+                },
+                onNegativeButtonClicked = { showBackgroundLocationDisclosure = false },
             )
         }
     }

@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,7 +45,11 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.stringResource
+import securitychat.common.localization.generated.resources.common_cancel
 import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_description
+import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_disclosure_continue
+import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_disclosure_message
+import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_disclosure_title
 import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_do_not_grant
 import securitychat.common.localization.generated.resources.notification_permission_bluetooth_background_grant
 import securitychat.common.localization.generated.resources.notification_permission_bluetooth_description
@@ -124,6 +132,15 @@ private fun NotificationPermissionScreenContent(
             }
         },
     )
+    val permission = state.permission ?: return
+    val isBluetooth = permission == Permission.Bluetooth
+    val isBackgroundLocation = permission == Permission.BluetoothBackgroundLocation
+    val requestsLocation = isBluetooth && locationRequiredForBluetoothScan
+    val permissionLauncher = createLauncher(
+        permission = permission,
+        onResult = { allowance -> onPermissionResult(permission, allowance) },
+    )
+    var showBackgroundLocationDisclosure by remember(permission) { mutableStateOf(false) }
     val hazeState = rememberHazeState()
     Box(
         modifier = modifier
@@ -139,10 +156,6 @@ private fun NotificationPermissionScreenContent(
                 .align(Alignment.Center),
             verticalArrangement = Arrangement.Center,
         ) {
-            val permission = state.permission ?: return@Column
-            val isBluetooth = permission == Permission.Bluetooth
-            val isBackgroundLocation = permission == Permission.BluetoothBackgroundLocation
-            val requestsLocation = isBluetooth && locationRequiredForBluetoothScan
             Spacer(Modifier.height(24.dp))
             Text(
                 modifier = Modifier
@@ -160,10 +173,6 @@ private fun NotificationPermissionScreenContent(
                 style = AppTheme.typography.body,
             )
             Spacer(Modifier.height(24.dp))
-            val permissionLauncher = createLauncher(
-                permission = permission,
-                onResult = { allowance -> onPermissionResult(permission, allowance) },
-            )
             ButtonPrimary(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,7 +187,13 @@ private fun NotificationPermissionScreenContent(
                         },
                     ),
                 ),
-                onClicked = { permissionLauncher.request() },
+                onClicked = {
+                    if (isBackgroundLocation) {
+                        showBackgroundLocationDisclosure = true
+                    } else {
+                        permissionLauncher.request()
+                    }
+                },
             )
             Spacer(Modifier.height(24.dp))
             ButtonPrimary(
@@ -198,6 +213,27 @@ private fun NotificationPermissionScreenContent(
             )
             Spacer(Modifier.height(16.dp))
         }
+    }
+    if (showBackgroundLocationDisclosure) {
+        AlertDialogComponent(
+            title = stringResource(
+                StringRes.notification_permission_bluetooth_background_disclosure_title,
+            ),
+            message = stringResource(
+                StringRes.notification_permission_bluetooth_background_disclosure_message,
+            ),
+            positiveButtonText = stringResource(
+                StringRes.notification_permission_bluetooth_background_disclosure_continue,
+            ),
+            negativeButtonText = stringResource(StringRes.common_cancel),
+            hazeState = hazeState,
+            onDismissRequest = { showBackgroundLocationDisclosure = false },
+            onPositiveButtonClicked = {
+                showBackgroundLocationDisclosure = false
+                permissionLauncher.request()
+            },
+            onNegativeButtonClicked = { showBackgroundLocationDisclosure = false },
+        )
     }
     val alertDialogDescriptor = state.alertDialogDescriptor
     if (alertDialogDescriptor != null) {
