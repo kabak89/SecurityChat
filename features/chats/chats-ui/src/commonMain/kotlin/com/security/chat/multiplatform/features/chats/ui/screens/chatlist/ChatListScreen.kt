@@ -27,9 +27,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.core.ui.Screen
+import com.security.chat.multiplatform.common.core.ui.SingleEventEffect
 import com.security.chat.multiplatform.common.core.ui.entity.UiLceState
 import com.security.chat.multiplatform.common.core.ui.entity.isLoading
 import com.security.chat.multiplatform.common.icons.kit.DrawableRes
+import com.security.chat.multiplatform.common.permission.createLauncher
+import com.security.chat.multiplatform.common.permission.entity.AllowanceResult
+import com.security.chat.multiplatform.common.permission.entity.Permission
 import com.security.chat.multiplatform.common.ui.kit.components.CenterContent
 import com.security.chat.multiplatform.common.ui.kit.components.SideContent
 import com.security.chat.multiplatform.common.ui.kit.components.ToolbarComponent
@@ -67,12 +71,13 @@ public fun ChatListScreen(
             onCloseErrorDialogClicked = vm::onCloseErrorDialogClicked,
             onReloadChatsClicked = vm::onReloadChatsClicked,
             onGroupChatClicked = component::onGroupChatClicked,
+            onBluetoothPermissionResult = vm::onBluetoothPermissionResult,
         )
     }
 }
 
 @Composable
-private fun ChatListContent(
+internal fun ChatListContent(
     modifier: Modifier = Modifier,
     state: ChatListState,
     events: Flow<ChatListEvent>,
@@ -82,7 +87,20 @@ private fun ChatListContent(
     onGroupChatClicked: (chatId: String) -> Unit,
     onCloseErrorDialogClicked: () -> Unit,
     onReloadChatsClicked: () -> Unit,
+    onBluetoothPermissionResult: (AllowanceResult) -> Unit,
 ) {
+    val permissionLauncher = createLauncher(
+        permission = Permission.Bluetooth,
+        onResult = onBluetoothPermissionResult,
+    )
+    SingleEventEffect(
+        sideEffectFlow = events,
+        collector = { event ->
+            when (event) {
+                ChatListEvent.RequestBluetoothPermission -> permissionLauncher.request()
+            }
+        },
+    )
     val hazeState = rememberHazeState()
     Column(
         modifier = modifier
@@ -144,10 +162,18 @@ private fun ChatListContent(
             }
         }
     }
-    val errorDialogContent = state.errorDialogContent
-    if (errorDialogContent != null) {
+    val permissionDialogDescriptor = state.bluetoothPermissionDialogDescriptor
+    if (permissionDialogDescriptor != null) {
         AlertDialogComponent(
-            content = errorDialogContent,
+            content = permissionDialogDescriptor.content,
+            hazeState = hazeState,
+            onDismissRequest = permissionDialogDescriptor.dismissAction,
+            onPositiveButtonClicked = permissionDialogDescriptor.positiveAction,
+            onNegativeButtonClicked = permissionDialogDescriptor.negativeAction,
+        )
+    } else if (state.errorDialogContent != null) {
+        AlertDialogComponent(
+            content = state.errorDialogContent,
             hazeState = hazeState,
             onDismissRequest = onCloseErrorDialogClicked,
             onPositiveButtonClicked = onReloadChatsClicked,
@@ -258,6 +284,7 @@ internal fun ChatListContentPreview() {
                     ),
                 ),
                 errorDialogContent = null,
+                bluetoothPermissionDialogDescriptor = null,
                 isConnectedToInternet = true,
             ),
             events = emptyFlow(),
@@ -266,6 +293,7 @@ internal fun ChatListContentPreview() {
             onRefreshChatsTriggered = {},
             onCloseErrorDialogClicked = {},
             onReloadChatsClicked = {},
+            onBluetoothPermissionResult = {},
             onGroupChatClicked = {},
         )
     }
@@ -308,6 +336,7 @@ internal fun ChatListContentUnreadPreview(useDarkTheme: Boolean = false) {
                     ),
                 ),
                 errorDialogContent = null,
+                bluetoothPermissionDialogDescriptor = null,
                 isConnectedToInternet = true,
             ),
             events = emptyFlow(),
@@ -316,6 +345,7 @@ internal fun ChatListContentUnreadPreview(useDarkTheme: Boolean = false) {
             onRefreshChatsTriggered = {},
             onCloseErrorDialogClicked = {},
             onReloadChatsClicked = {},
+            onBluetoothPermissionResult = {},
             onGroupChatClicked = {},
         )
     }
@@ -331,6 +361,7 @@ internal fun ChatListContentLoadingPreview() {
                 loadingState = UiLceState.Loading,
                 chats = Chats.EMPTY,
                 errorDialogContent = null,
+                bluetoothPermissionDialogDescriptor = null,
                 isConnectedToInternet = true,
             ),
             events = emptyFlow(),
@@ -339,6 +370,7 @@ internal fun ChatListContentLoadingPreview() {
             onRefreshChatsTriggered = {},
             onCloseErrorDialogClicked = {},
             onReloadChatsClicked = {},
+            onBluetoothPermissionResult = {},
             onGroupChatClicked = {},
         )
     }

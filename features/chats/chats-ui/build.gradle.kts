@@ -15,6 +15,7 @@ kotlin {
             implementation(libs.compose.resources)
 
             implementation(projects.common.coreUi)
+            implementation(projects.common.permission)
             implementation(projects.common.uiKit)
 
             api(projects.features.chats.chatsComponentApi)

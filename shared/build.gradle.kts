@@ -74,6 +74,7 @@ kotlin {
             implementation(projects.features.root.rootUi)
 
             implementation(projects.features.addChat.addChatDataCommon)
+            implementation(projects.features.chats.chatsDomain)
             implementation(projects.features.chats.chatsDataCommon)
             implementation(projects.features.chats.chatsDataNetwork)
             implementation(projects.features.chat.chatDataCommon)
@@ -117,6 +118,7 @@ kotlin {
 
             implementation(libs.compose.resources)
             implementation(libs.ktor.client.mock)
+            implementation(libs.sqldelight.driver.sqlite)
         }
     }
 }

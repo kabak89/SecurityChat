@@ -12,6 +12,7 @@ kotlin {
             api(projects.common.coreDomain)
 
             implementation(projects.common.error)
+            implementation(projects.common.settings)
         }
     }
 }

@@ -2,6 +2,7 @@
 <resources>
     <string name="common_ok">OK</string>
     <string name="common_cancel">Отмена</string>
+    <string name="common_allow">Разрешить</string>
     <string name="common_retry">Повторить</string>
     <string name="common_close">Закрыть</string>
     <string name="common_next">Далее</string>

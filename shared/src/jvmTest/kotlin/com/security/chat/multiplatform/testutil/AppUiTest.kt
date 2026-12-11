@@ -40,12 +40,15 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 internal fun runAppUiTest(
     testModules: List<Module>,
     videoName: String? = null,
+    videoSampleInterval: Duration = 40.milliseconds,
     block: suspend SkikoComposeUiTest.() -> Unit,
 ) {
     val dispatcher = StandardTestDispatcher()
@@ -103,10 +106,12 @@ internal fun runAppUiTest(
                     recordVideo(
                         name = videoName,
                         onVideoRecorded = { recordedVideo = it },
+                        sampleInterval = videoSampleInterval,
                         block = block,
                     )
                 }
             } finally {
+                appScope.cancel()
                 runOnUiThread { lifecycle.destroy() }
             }
         }

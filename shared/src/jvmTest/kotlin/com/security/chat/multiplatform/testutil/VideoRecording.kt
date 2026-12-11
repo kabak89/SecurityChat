@@ -4,14 +4,16 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.onRoot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 internal const val VIDEO_FPS = 25
@@ -21,9 +23,11 @@ private const val FRAME_INTERVAL_MILLIS = 1_000L / VIDEO_FPS
 internal suspend fun SkikoComposeUiTest.recordVideo(
     name: String,
     onVideoRecorded: (File) -> Unit = {},
+    sampleInterval: Duration = FRAME_INTERVAL_MILLIS.milliseconds,
     block: suspend SkikoComposeUiTest.() -> Unit,
 ) {
     require(name.matches(Regex("[a-zA-Z0-9_-]+"))) { "Invalid video name: $name" }
+    require(sampleInterval.isPositive() && sampleInterval.isFinite())
     val root = onRoot().fetchSemanticsNode()
     val output = File("build/reports/ui-tests/$name.mp4")
 
@@ -45,12 +49,12 @@ internal suspend fun SkikoComposeUiTest.recordVideo(
         )
         val startedAt = System.nanoTime()
         coroutineScope {
-            /** Poll with Compose, but emit frames according to elapsed real time. */
+            /** Keep sampling on wall time, independently from the Compose test clock. */
             val captureJob = launch(
-                StandardTestDispatcher(mainClock.scheduler) + mainClock.scheduler,
+                Dispatchers.Default,
             ) {
                 while (isActive) {
-                    delay(FRAME_INTERVAL_MILLIS.milliseconds)
+                    delay(sampleInterval)
                     timeline.sample(
                         elapsedNanos = System.nanoTime() - startedAt,
                         captureFrame = ::captureFrame,
@@ -65,7 +69,7 @@ internal suspend fun SkikoComposeUiTest.recordVideo(
                 throw exception
             } finally {
                 val elapsedNanos = System.nanoTime() - startedAt
-                captureJob.cancel()
+                captureJob.cancelAndJoin()
                 try {
                     runOnUiThread { mainClock.scheduler.runCurrent() }
                     timeline.finish(
