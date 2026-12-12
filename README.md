@@ -144,6 +144,12 @@ from **Artifacts** on the completed run.
 To build with `serverEnv=dev`, add the `DEV_BASE_HOST` repository secret with the `devBaseHost`
 value from `local.properties` and set the `enableLogs` and `isDebug` flags for the run.
 
+#### Gradle configuration cache
+
+To reuse the Gradle configuration cache between workflow runs, create a `GRADLE_ENCRYPTION_KEY`
+repository secret. Generate its value once with `openssl rand -base64 16` and keep it across runs.
+Without this secret, the workflow still caches dependencies and task outputs.
+
 #### Build Scan
 
 To publish a report after each Gradle build, review

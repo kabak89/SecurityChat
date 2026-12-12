@@ -3,7 +3,7 @@ name: add-screen-preview
 description: >-
   Adds Jetpack Compose @Preview for a screen or reusable screen content in Kotlin
   Multiplatform feature-ui modules (SecurityChat): Gradle dependencies (commonMain
-  preview annotation + androidMain tooling for Android Studio), AppTheme wrapper,
+  preview annotation + androidRuntimeClasspath tooling for Android Studio), AppTheme wrapper,
   emptyFlow for events, mock state. Use when the user asks for a preview, @Preview,
   Compose preview for a screen, or to mirror preview setup from settings/chats-ui.
 ---
@@ -21,27 +21,16 @@ description: >-
 
 ## 1. Dependencies in the `*-ui` module `build.gradle.kts`
 
-A preview in **commonMain** uses the `@Preview` annotation; rendering in the preview panel on
-Android
-pulls in the **full tooling** only on `androidMain`.
+`commonMain` usually gets `@Preview` and `PreviewParameterProvider` through `projects.common.uiKit`.
+If needed, add `implementation(libs.ui.tooling.preview)` to `commonMain.dependencies`.
 
-**Check / add:**
-
-| Source set    | Purpose                                            | Dependency                                                                                                                                                                                   |
-|---------------|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `commonMain`  | `@Preview`, `PreviewParameterProvider` (if needed) | Usually already present transitively via `api(projects.common.uiKit)` → `libs.ui.tooling.preview`. If the module is not in the graph — explicitly: `implementation(libs.ui.tooling.preview)` |
-| `androidMain` | Preview rendering in Android Studio                | **Must be added** if the preview is not picked up: `implementation(libs.androidx.ui.tooling)`                                                                                                |
-
-Example block for `androidMain` (as
-in [chats-ui/build.gradle.kts](features/chats/chats-ui/build.gradle.kts)):
+For Android Studio rendering, add the full tooling to the module's top-level `dependencies` block
+as in [chats-ui/build.gradle.kts](features/chats/chats-ui/build.gradle.kts).
+This keeps it off the app's release runtime classpath.
 
 ```kotlin
-kotlin {
-    sourceSets {
-        androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
-        }
-    }
+dependencies {
+    "androidRuntimeClasspath"(libs.androidx.ui.tooling)
 }
 ```
 
@@ -85,8 +74,8 @@ internal fun MyScreenContentPreview() {
 
 ## 3. Checklist
 
-- [ ] In `*-ui/build.gradle.kts`: if needed, `commonMain` → `libs.ui.tooling.preview`; for
-  Android — `androidMain` → `libs.androidx.ui.tooling` (`implementation`).
+- [ ] Check that `commonMain` can access `libs.ui.tooling.preview` and that
+  `androidRuntimeClasspath` includes `libs.androidx.ui.tooling`.
 - [ ] The preview is in the same file as the private content, or the content is made `internal` and
   reachable from an `androidMain` preview-only file (one file is preferred in this project).
 - [ ] `AppTheme`, mock state, `emptyFlow()` for side-effect flows.
@@ -96,6 +85,5 @@ internal fun MyScreenContentPreview() {
 
 ## 4. Do not
 
-- Do not add `libs.androidx.ui.tooling` to `commonMain` — it is an AndroidX artifact for
-  JVM/Android.
+- Do not add `libs.androidx.ui.tooling` to `commonMain` or `androidMain` dependencies.
 - Do not duplicate heavy ViewModel/Koin logic in the preview — only the UI layer with mocks.

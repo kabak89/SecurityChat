@@ -24,11 +24,14 @@ kotlin {
             api(projects.common.coreUi)
         }
         androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
             implementation(libs.androidx.activity.compose)
         }
         jvmTest.dependencies {
             implementation(projects.common.coreTest)
         }
     }
+}
+
+dependencies {
+    "androidRuntimeClasspath"(libs.androidx.ui.tooling)
 }

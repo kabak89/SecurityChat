@@ -44,11 +44,12 @@ kotlin {
             implementation(projects.features.mesh.meshUi)
             implementation(projects.features.profile.profileUi)
         }
-        androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
-        }
         jvmTest.dependencies {
             implementation(projects.common.coreTest)
         }
     }
+}
+
+dependencies {
+    "androidRuntimeClasspath"(libs.androidx.ui.tooling)
 }

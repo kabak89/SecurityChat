@@ -22,11 +22,12 @@ kotlin {
 
             implementation(projects.features.call.callDomain)
         }
-        androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
-        }
         jvmTest.dependencies {
             implementation(projects.common.coreTest)
         }
     }
+}
+
+dependencies {
+    "androidRuntimeClasspath"(libs.androidx.ui.tooling)
 }

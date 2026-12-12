@@ -25,11 +25,12 @@ kotlin {
             implementation(projects.features.settings.settingsDomain)
             implementation(projects.features.onboarding.onboardingUi)
         }
-        androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
-        }
         jvmTest.dependencies {
             implementation(projects.common.coreTest)
         }
     }
+}
+
+dependencies {
+    "androidRuntimeClasspath"(libs.androidx.ui.tooling)
 }

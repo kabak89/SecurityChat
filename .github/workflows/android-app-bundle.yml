@@ -54,6 +54,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: enhanced
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           build-scan-publish: ${{ vars.GRADLE_BUILD_SCAN_TERMS_ACCEPTED == 'yes' }}
           build-scan-terms-of-use-url: https://gradle.com/terms-of-service
           build-scan-terms-of-use-agree: ${{ vars.GRADLE_BUILD_SCAN_TERMS_ACCEPTED }}
