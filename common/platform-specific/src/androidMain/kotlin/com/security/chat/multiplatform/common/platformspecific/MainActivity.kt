@@ -12,13 +12,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import com.arkivanov.decompose.retainedComponent
 import com.security.chat.multiplatform.features.push.navigation.api.IntentBuilderContract
-import com.security.chat.multiplatform.features.root.component.RootComponentImpl
+import com.security.chat.multiplatform.features.root.component.SingleTaskRootComponentFactory
 import com.security.chat.multiplatform.features.root.component.api.RootComponent
 import com.security.chat.multiplatform.features.root.ui.screens.root.RootContent
 
 public class MainActivity : ComponentActivity() {
 
-    private lateinit var root: RootComponentImpl
+    private lateinit var root: RootComponent
     private val appUpdateViewModel: MainViewModel by viewModels()
 
     private val localNetworkPermissionLauncher =
@@ -29,7 +29,7 @@ public class MainActivity : ComponentActivity() {
         observeAppUpdates(appUpdateViewModel)
         requestLocalNetworkAccessIfNeeded()
         root = retainedComponent { retainedContext ->
-            RootComponentImpl(
+            rootFactory.create(
                 componentContext = retainedContext,
                 initialDeepLink = intent.toDeepLink(),
             )
@@ -67,6 +67,10 @@ public class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.toDeepLink()?.let(root::handleDeepLink)
+    }
+
+    private companion object {
+        val rootFactory = SingleTaskRootComponentFactory()
     }
 }
 

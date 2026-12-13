@@ -8,9 +8,9 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnCreate
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.onErr
+import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.common.core.component.SCOPE_ID_UI
 import com.security.chat.multiplatform.common.core.network.LogoutErrorBroadcaster
 import com.security.chat.multiplatform.common.core.threading.DispatcherProviderInterface
@@ -26,71 +26,47 @@ import com.security.chat.multiplatform.features.root.component.api.RootComponent
 import com.security.chat.multiplatform.features.settings.data.common.SettingsDataHelper
 import com.security.chat.multiplatform.features.splash.component.SplashComponent
 import com.security.chat.multiplatform.features.splash.component.SplashComponentImpl
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineName
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import org.koin.core.context.loadKoinModules
-import org.koin.core.qualifier.named
-import org.koin.core.scope.Scope
-import org.koin.dsl.bind
-import org.koin.dsl.module
 
 public class RootComponentImpl(
     private val onCreate: () -> Unit = {},
     initialDeepLink: RootComponent.DeepLink?,
     componentContext: ComponentContext,
-) : RootComponent, ComponentContext by componentContext {
-
-    private var diScope: Scope? = null
+) : RootComponent,
+    BaseComponentImpl(
+        componentContext = componentContext,
+        scopeId = SCOPE_ID_UI,
+    ) {
 
     private var deepLink: RootComponent.DeepLink? = initialDeepLink
 
-    init {
-        Log.d { "RootComponentImpl doOnCreate" }
+    private val navigation: StackNavigation<Params> = StackNavigation()
 
-        diScope = getKoin().createScope(
-            scopeId = SCOPE_ID_UI,
-            qualifier = named(SCOPE_ID_UI),
-        )
-
-        Log.d { "scope $SCOPE_ID_UI created" }
-
-        val dispatcherProvider: DispatcherProviderInterface = getKoin().get()
-
-        val coroutineScopeModule = module {
-            single(named(SCOPE_ID_UI)) {
-                val errorHandler = CoroutineExceptionHandler { _, e ->
-                    Log.e(e, "error in coroutine scope in $SCOPE_ID_UI DI scope")
-                }
-
-                CoroutineScope(
-                    dispatcherProvider.IO +
-                            SupervisorJob() +
-                            errorHandler +
-                            CoroutineName(SCOPE_ID_UI),
+    override val childStack: Value<ChildStack<*, RootComponent.Child>> =
+        childStack(
+            source = navigation,
+            serializer = Params.serializer(),
+            initialConfiguration = Params.Splash,
+            handleBackButton = true,
+            childFactory = { params, componentContext ->
+                createChild(
+                    params = params,
+                    componentContext = componentContext,
                 )
-            } bind CoroutineScope::class
-        }
-
-        loadKoinModules(
-            listOf(
-                coroutineScopeModule,
-            ),
+            },
         )
 
+    init {
         lifecycle.doOnCreate {
             onCreate()
 
+            val dispatcherProvider: DispatcherProviderInterface = getKoin().get()
             val pushModel: PushModel = getKoin().get()
-            val rootCoroutineScope: CoroutineScope = getKoin().get(named(SCOPE_ID_UI))
-            rootCoroutineScope.launch {
+            componentCoroutineScope.launch {
                 pushModel.registerCurrentToken()
             }
 
@@ -123,35 +99,9 @@ public class RootComponentImpl(
                         }
                     }
                 }
-                .launchIn(rootCoroutineScope)
-        }
-
-        lifecycle.doOnDestroy {
-            Log.d { "RootComponentImpl doOnDestroy" }
-
-            val scopedCoroutineScope: CoroutineScope = getKoin().get(named(SCOPE_ID_UI))
-            scopedCoroutineScope.cancel()
-
-            diScope?.close()
-            Log.d { "scope $SCOPE_ID_UI closed" }
+                .launchIn(componentCoroutineScope)
         }
     }
-
-    private val navigation: StackNavigation<Params> = StackNavigation()
-
-    override val childStack: Value<ChildStack<*, RootComponent.Child>> =
-        childStack(
-            source = navigation,
-            serializer = Params.serializer(),
-            initialConfiguration = Params.Splash,
-            handleBackButton = true,
-            childFactory = { params, componentContext ->
-                createChild(
-                    params = params,
-                    componentContext = componentContext,
-                )
-            },
-        )
 
     override fun onBackClicked() {
         navigation.pop()
@@ -169,10 +119,6 @@ public class RootComponentImpl(
                 activeMain?.component?.handleSendText(text = link.text)
             }
         }
-    }
-
-    override fun getDiScope(): Scope {
-        return diScope!!
     }
 
     private fun createChild(
