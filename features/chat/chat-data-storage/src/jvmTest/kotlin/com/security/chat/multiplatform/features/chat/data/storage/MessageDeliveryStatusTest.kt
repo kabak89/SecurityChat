@@ -205,10 +205,27 @@ class MessageDeliveryStatusTest {
             )
 
             assertEquals(
-                listOf("awaiting-delivery", "unsent"),
+                listOf("unsent", "awaiting-delivery"),
                 storage.getOutgoingTextForMesh("me").map { it.id },
             )
             assertEquals(listOf("unsent"), storage.getUnsentMessages("me").map { it.id })
+        }
+    }
+
+    @Test
+    fun `mesh returns newest messages first and breaks timestamp ties by descending id`() {
+        runTest {
+            withStorage { storage ->
+                val pending = message()
+                storage.saveMessage(pending.copy(id = "newer-a", timestamp = 2))
+                storage.saveMessage(pending.copy(id = "older", timestamp = 1))
+                storage.saveMessage(pending.copy(id = "newer-b", timestamp = 2))
+
+                assertEquals(
+                    listOf("newer-b", "newer-a", "older"),
+                    storage.getOutgoingTextForMesh("me").map { it.id },
+                )
+            }
         }
     }
 

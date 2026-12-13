@@ -194,6 +194,24 @@ Add explanatory comments only when necessary. When added, they must use the `/**
 be
 written in English only.
 
+## Definition of Done
+
+Before completing any task that changes code, tests, or build configuration, run
+[`./scripts/verify.sh`](scripts/verify.sh) from the repository root. Documentation-only changes
+are exempt.
+
+The script runs JVM unit tests, screenshot comparisons, UI scenarios, the Android debug APK build,
+and Kotlin compilation for the iOS simulator. Keep the Gradle invocations separate because
+`checkScreenshots` changes the test filters for the entire invocation.
+
+The script also runs build-logic tests when it detects uncommitted changes under `build-logic/`.
+Use `./scripts/verify.sh --build-logic` if those changes are already committed.
+
+- Fix failures caused by your changes and rerun verification after the final edits.
+- Never disable tests, weaken assertions, or regenerate screenshot references just to pass a check.
+- Report the result of each check in the final response. Explain any failure or skipped check.
+- Only report full verification when all required checks pass.
+
 ## Build commands
 
 Build behavior is controlled by Gradle properties (defaults from
