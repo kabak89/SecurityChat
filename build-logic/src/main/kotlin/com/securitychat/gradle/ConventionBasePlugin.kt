@@ -57,6 +57,7 @@ class ConventionBasePlugin : Plugin<Project> {
     companion object {
         internal fun configureAndroid(target: Project, libs: VersionCatalog, namespace: String) {
             val compileSdkVersion = libs.requireVersionInt("android.compileSdk")
+            val compileSdkMinorVersion = libs.requireVersionInt("android.compileSdkMinor")
             val minSdkVersion = libs.requireVersionInt("android.minSdk")
 
             val kmp = target.extensions.getByType(KotlinMultiplatformExtension::class.java)
@@ -64,7 +65,11 @@ class ConventionBasePlugin : Plugin<Project> {
                 "android",
                 Action<KotlinMultiplatformAndroidLibraryExtension> {
                     this.namespace = namespace
-                    this.compileSdk = compileSdkVersion
+                    compileSdk {
+                        version = release(compileSdkVersion) {
+                            minorApiLevel = compileSdkMinorVersion
+                        }
+                    }
                     this.minSdk = minSdkVersion
                 },
             )
