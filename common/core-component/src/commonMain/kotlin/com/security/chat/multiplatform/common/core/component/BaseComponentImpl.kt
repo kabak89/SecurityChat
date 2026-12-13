@@ -16,15 +16,15 @@ import org.koin.core.context.unloadKoinModules
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
+import org.koin.dsl.ScopeDSL
 import org.koin.dsl.bind
 import org.koin.dsl.module
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalUuidApi::class)
 public abstract class BaseComponentImpl(
     componentContext: ComponentContext,
     scopeId: String,
+    scopeDefinitions: (ScopeDSL.() -> Unit)? = null,
 ) : BaseComponent, ComponentContext by componentContext, DiScopeHolder {
 
     override val viewModelStore: ViewModelStore = ViewModelStore()
@@ -55,7 +55,10 @@ public abstract class BaseComponentImpl(
 
         Log.d { "scope $uniqueScopeId created" }
 
-        val coroutineScopeModule = module {
+        val componentModule = module {
+            if (scopeDefinitions != null) {
+                scope(scopeQualifier, scopeDefinitions)
+            }
             single(scopeQualifier) {
                 val errorHandler = CoroutineExceptionHandler { _, e ->
                     Log.e(e, "error in coroutine scope in $uniqueScopeId DI scope")
@@ -71,7 +74,7 @@ public abstract class BaseComponentImpl(
             } bind CoroutineScope::class
         }
 
-        loadKoinModules(coroutineScopeModule)
+        loadKoinModules(componentModule)
 
         lifecycle.doOnDestroy {
             Log.d { "component ${this::class.qualifiedName} destroyed" }
@@ -82,7 +85,7 @@ public abstract class BaseComponentImpl(
 
             diScope?.close()
 
-            unloadKoinModules(coroutineScopeModule)
+            unloadKoinModules(componentModule)
 
             Log.d { "scope $uniqueScopeId closed" }
         }

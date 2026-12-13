@@ -5,7 +5,7 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
-import com.arkivanov.decompose.router.stack.push
+import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
 import com.security.chat.multiplatform.features.add_chat.component.AddChatComponentImpl
@@ -18,6 +18,7 @@ import com.security.chat.multiplatform.features.main.component.api.MainComponent
 import com.security.chat.multiplatform.features.main.component.api.MainComponent.Child.Chats
 import com.security.chat.multiplatform.features.settings.component.SettingsComponentImpl
 import kotlinx.serialization.Serializable
+import kotlin.uuid.Uuid
 
 public class MainComponentImpl(
     params: MainComponent.Params? = null,
@@ -65,27 +66,15 @@ public class MainComponentImpl(
     }
 
     override fun openGroupChat(chatId: String) {
-        val configuration = Params.GroupChatParams(
-            chatId = chatId,
-            initialText = pendingSharedText,
-        )
-        pendingSharedText = null
-
-        val top = childStack.value.active.instance
-
-        when (top) {
-            is Chat -> {
-                val params = top.component.params
-                if (params is ChatComponent.Params.GroupChatId && params.value == chatId) {
-                    // do nothing
-                } else {
-                    navigation.pop()
-                    navigation.push(configuration)
-                }
-            }
-
-            else -> navigation.push(configuration)
+        val currentChat = childStack.value.active.instance as? Chat
+        val visibleScreen = currentChat?.component?.childStack?.value?.active?.instance
+        if (visibleScreen is ChatComponent.Child.GroupChat &&
+            visibleScreen.component.chatId == chatId
+        ) {
+            return
         }
+
+        navigation.pushNew(Params.GroupChatParams(chatId = chatId))
     }
 
     private fun createChild(
@@ -97,12 +86,12 @@ public class MainComponentImpl(
                 Chats(
                     component = ChatsComponentImpl(
                         componentContext = componentContext,
-                        onGroupChatClicked = ::openGroupChat,
+                        onGroupChatClicked = ::onChatSelected,
                         onSettingsClicked = {
-                            navigation.push(Params.SettingsParams)
+                            navigation.pushNew(Params.SettingsParams)
                         },
                         onAddChatClicked = {
-                            navigation.push(Params.AddChatParams)
+                            navigation.pushNew(Params.AddChatParams)
                         },
                     ),
                 )
@@ -114,7 +103,9 @@ public class MainComponentImpl(
                         componentContext = componentContext,
                         onExit = navigation::pop,
                         onMore = { chatId ->
-                            navigation.push(Params.ChatInfoParams(chatId = chatId))
+                            navigation.pushNew(
+                                Params.ChatInfoParams(chatId = chatId, entryId = params.entryId),
+                            )
                         },
                         params = ChatComponent.Params.GroupChatId(
                             value = params.chatId,
@@ -150,11 +141,21 @@ public class MainComponentImpl(
                         onBack = navigation::pop,
                         onGroupChatCreate = { chatId ->
                             navigation.pop()
-                            openGroupChat(chatId)
+                            onChatSelected(chatId)
                         },
                     ),
                 )
             }
+        }
+    }
+
+    private fun onChatSelected(chatId: String) {
+        val text = pendingSharedText
+        pendingSharedText = null
+        if (text == null) {
+            openGroupChat(chatId)
+        } else {
+            navigation.pushNew(Params.GroupChatParams(chatId = chatId, initialText = text))
         }
     }
 
@@ -174,11 +175,13 @@ public class MainComponentImpl(
         data class GroupChatParams(
             val chatId: String,
             val initialText: String? = null,
+            val entryId: String = Uuid.random().toString(),
         ) : Params
 
         @Serializable
         data class ChatInfoParams(
             val chatId: String,
+            val entryId: String = Uuid.random().toString(),
         ) : Params
     }
 }

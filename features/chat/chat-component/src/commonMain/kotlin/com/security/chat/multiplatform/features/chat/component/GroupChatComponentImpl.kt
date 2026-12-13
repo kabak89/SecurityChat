@@ -1,10 +1,14 @@
 package com.security.chat.multiplatform.features.chat.component
 
 import com.arkivanov.decompose.ComponentContext
-import com.arkivanov.essenty.lifecycle.doOnCreate
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.chat.component.api.GroupChatComponent
+import com.security.chat.multiplatform.features.chat.data.di.chatDataModule
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
+import com.security.chat.multiplatform.features.chat.domain.di.chatDomainModule
+import com.security.chat.multiplatform.features.chat.ui.di.chatUiModule
+import com.security.chat.multiplatform.features.push.domain.PushModel
 
 public class GroupChatComponentImpl(
     override val chatId: String,
@@ -17,16 +21,32 @@ public class GroupChatComponentImpl(
     BaseComponentImpl(
         componentContext = componentContext,
         scopeId = SCOPE_ID_GROUP_CHAT,
+        scopeDefinitions = {
+            chatUiModule()
+            chatDomainModule()
+            chatDataModule()
+        },
     ) {
 
     init {
-        doOnCreate {
-            val groupChatModel: GroupChatModel = getKoin().get()
-            groupChatModel.start(parentScope = componentCoroutineScope)
-            if (initialText != null) {
-                groupChatModel.setCurrentMessageText(initialText)
-            }
-        }
+        val groupChatModel = getDiScope().get<GroupChatModel>()
+        val pushModel = getDiScope().get<PushModel>()
+        lifecycle.subscribe(
+            onCreate = {
+                groupChatModel.start(parentScope = componentCoroutineScope)
+                groupChatModel.setChatId(chatId)
+                if (initialText != null) {
+                    groupChatModel.setCurrentMessageText(initialText)
+                }
+            },
+            onResume = {
+                pushModel.setShowNotificationsForChat(chatId = chatId, show = false)
+                pushModel.clearNotificationsForChat(chatId)
+            },
+            onPause = {
+                pushModel.setShowNotificationsForChat(chatId = chatId, show = true)
+            },
+        )
     }
 
     override fun onExitClicked() {

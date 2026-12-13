@@ -7,13 +7,9 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.call.component.CallComponentImpl
 import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
-import com.security.chat.multiplatform.features.chat.data.di.chatDataModule
-import com.security.chat.multiplatform.features.chat.domain.di.chatDomainModule
-import com.security.chat.multiplatform.features.chat.ui.di.chatUiModule
 import kotlinx.serialization.Serializable
 
 public class ChatComponentImpl(
@@ -46,18 +42,6 @@ public class ChatComponentImpl(
             handleBackButton = true,
             childFactory = ::createChild,
         )
-
-    init {
-        val featureModules = listOf(
-            chatUiModule,
-            chatDomainModule,
-            chatDataModule,
-        )
-        getKoin().loadModules(featureModules)
-        doOnDestroy {
-            getKoin().unloadModules(featureModules)
-        }
-    }
 
     override fun onBackClicked() {
         navigation.pop()

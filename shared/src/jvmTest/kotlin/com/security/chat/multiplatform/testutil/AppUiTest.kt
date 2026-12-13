@@ -21,9 +21,12 @@ import com.security.chat.multiplatform.di.initDI
 import com.security.chat.multiplatform.fake.MemorySettings
 import com.security.chat.multiplatform.features.push.domain.PushRepository
 import com.security.chat.multiplatform.features.root.component.RootComponentImpl
+import com.security.chat.multiplatform.features.root.component.api.RootComponent
 import com.security.chat.multiplatform.features.root.ui.screens.root.RootContent
 import dev.mokkery.answering.returns
+import dev.mokkery.every
 import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +52,7 @@ internal fun runAppUiTest(
     testModules: List<Module>,
     videoName: String? = null,
     videoSampleInterval: Duration = 40.milliseconds,
-    block: suspend SkikoComposeUiTest.() -> Unit,
+    block: suspend SkikoComposeUiTest.(RootComponent) -> Unit,
 ) {
     val dispatcher = StandardTestDispatcher()
     val lifecycle = LifecycleRegistry()
@@ -59,6 +62,8 @@ internal fun runAppUiTest(
     var testFailure: Throwable? = null
     val pushRepository = mock<PushRepository> {
         everySuspend { registerCurrentToken() } returns Unit
+        every { setShowNotificationsForChat(any(), any()) } returns Unit
+        every { clearNotificationsForChat(any()) } returns Unit
     }
     val testModule = module {
         single<EncryptedSettings> { MemorySettings() }
@@ -101,13 +106,13 @@ internal fun runAppUiTest(
             try {
                 setContent { RootContent(rootComponent) }
                 if (videoName == null) {
-                    block()
+                    block(rootComponent)
                 } else {
                     recordVideo(
                         name = videoName,
                         onVideoRecorded = { recordedVideo = it },
                         sampleInterval = videoSampleInterval,
-                        block = block,
+                        block = { block(rootComponent) },
                     )
                 }
             } finally {

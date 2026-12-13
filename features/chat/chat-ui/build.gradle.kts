@@ -27,7 +27,6 @@ kotlin {
             api(projects.features.chat.chatComponentApi)
 
             implementation(projects.features.chat.chatDomain)
-            implementation(projects.features.push.pushDomain)
             implementation(projects.features.call.callUi)
         }
         androidMain.dependencies {

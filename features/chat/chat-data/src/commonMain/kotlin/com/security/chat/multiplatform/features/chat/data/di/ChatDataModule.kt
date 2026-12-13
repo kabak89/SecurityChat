@@ -2,12 +2,10 @@ package com.security.chat.multiplatform.features.chat.data.di
 
 import com.security.chat.multiplatform.features.chat.data.repoimpl.ChatRepoImpl
 import com.security.chat.multiplatform.features.chat.domain.repo.ChatRepo
-import org.koin.core.module.Module
-import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.scopedOf
+import org.koin.dsl.ScopeDSL
 import org.koin.dsl.bind
-import org.koin.dsl.module
 
-public val chatDataModule: Module =
-    module {
-        singleOf(::ChatRepoImpl) bind ChatRepo::class
-    }
+public fun ScopeDSL.chatDataModule() {
+    scopedOf(::ChatRepoImpl) bind ChatRepo::class
+}

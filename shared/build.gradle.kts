@@ -113,6 +113,12 @@ kotlin {
         jvmTest.dependencies {
             implementation(projects.common.coreTest)
             implementation(projects.common.localization)
+            implementation(projects.features.main.mainComponent)
+            implementation(projects.features.chat.chatComponentApi)
+            implementation(projects.features.chat.chatDomain)
+            implementation(projects.features.chatInfo.chatInfoComponentApi)
+            implementation(projects.features.chatInfo.chatInfoDomain)
+            implementation(projects.features.chats.chatsComponentApi)
             implementation(projects.features.settings.settingsComponent)
             implementation(projects.features.settings.settingsDomain)
 

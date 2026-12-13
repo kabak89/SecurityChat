@@ -7,11 +7,9 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.chat_info.component.api.ChatInfoComponent
 import com.security.chat.multiplatform.features.chat_info.data.di.chatInfoDataModule
-import com.security.chat.multiplatform.features.chat_info.ui.di.chatInfoUiModule
 import kotlinx.serialization.Serializable
 
 public class ChatInfoComponentImpl(
@@ -22,6 +20,9 @@ public class ChatInfoComponentImpl(
     BaseComponentImpl(
         componentContext = componentContext,
         scopeId = SCOPE_ID_CHAT_INFO,
+        scopeDefinitions = {
+            chatInfoDataModule()
+        },
     ) {
 
     private val navigation = StackNavigation<Params>()
@@ -34,17 +35,6 @@ public class ChatInfoComponentImpl(
             handleBackButton = true,
             childFactory = ::createChild,
         )
-
-    init {
-        val featureModules = listOf(
-            chatInfoDataModule,
-            chatInfoUiModule,
-        )
-        getKoin().loadModules(featureModules)
-        doOnDestroy {
-            getKoin().unloadModules(featureModules)
-        }
-    }
 
     override fun onBackClicked() {
         if (childStack.value.items.size > 1) {
@@ -62,6 +52,7 @@ public class ChatInfoComponentImpl(
             Params.ChatInfoMainParams -> ChatInfoComponent.Child.ChatInfoMain(
                 component = ChatInfoMainComponentImpl(
                     chatId = chatId,
+                    parentScope = getDiScope(),
                     onBack = ::onBackClicked,
                     onAddMembers = {
                         navigation.pushNew(Params.AddMemberParams)
@@ -73,6 +64,7 @@ public class ChatInfoComponentImpl(
             Params.AddMemberParams -> ChatInfoComponent.Child.AddMember(
                 component = AddMemberComponentImpl(
                     chatId = chatId,
+                    parentScope = getDiScope(),
                     onBack = ::onBackClicked,
                     componentContext = componentContext,
                 ),

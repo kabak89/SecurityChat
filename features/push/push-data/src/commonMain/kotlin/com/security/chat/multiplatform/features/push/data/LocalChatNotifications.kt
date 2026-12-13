@@ -37,7 +37,9 @@ public class LocalChatNotifications internal constructor(
                 is MessageSM.Image -> getString(StringRes.push_stub_image)
             }
         }
-        presenter.show(chatId, NotificationInfo(title = title, messages = messages))
+        if (pushStorage.isNotificationForChatMustBeShown(chatId)) {
+            presenter.show(chatId, NotificationInfo(title = title, messages = messages))
+        }
     }
 }
 

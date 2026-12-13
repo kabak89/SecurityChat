@@ -5,12 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.cash.sqldelight.db.QueryResult
-import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.db.SqlSchema
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.security.chat.multiplatform.common.core.db.NotSecuredDatabaseDriverFactory
-import com.security.chat.multiplatform.common.core.db.SecuredDatabaseDriverFactory
 import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.permission.PermissionsManager
 import com.security.chat.multiplatform.common.permission.entity.AllowanceResult
@@ -18,6 +12,7 @@ import com.security.chat.multiplatform.common.permission.entity.Permission
 import com.security.chat.multiplatform.common.settings.EncryptedSettings
 import com.security.chat.multiplatform.common.settings.PublicSettings
 import com.security.chat.multiplatform.fake.MemorySettings
+import com.security.chat.multiplatform.fake.inMemoryDatabaseModule
 import com.security.chat.multiplatform.fake.mockNetworkModule
 import com.security.chat.multiplatform.testutil.pauseForVideo
 import com.security.chat.multiplatform.testutil.runAppUiTest
@@ -26,12 +21,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.koin.dsl.module
-import org.koin.dsl.onClose
 import securitychat.common.localization.generated.resources.common_allow
 import securitychat.common.localization.generated.resources.common_cancel
 import securitychat.common.localization.generated.resources.notification_permission_bluetooth_description
@@ -61,9 +54,6 @@ class ChatListUpdatedUserBluetoothPermissionTest {
             single<EncryptedSettings> { encryptedSettings }
             single<PublicSettings> { publicSettings }
             single<PermissionsManager> { RestrictedPermissionsManager() }
-            single { InMemoryDatabaseDriverFactory() } onClose { factory -> factory?.close() }
-            single<SecuredDatabaseDriverFactory> { get<InMemoryDatabaseDriverFactory>() }
-            single<NotSecuredDatabaseDriverFactory> { get<InMemoryDatabaseDriverFactory>() }
         }
         val networkModule = mockNetworkModule {
             respond(
@@ -77,7 +67,7 @@ class ChatListUpdatedUserBluetoothPermissionTest {
         }
 
         runAppUiTest(
-            testModules = listOf(permissionModule, networkModule),
+            testModules = listOf(permissionModule, networkModule, inMemoryDatabaseModule()),
             videoName = "chat-list-updated-user-bluetooth-permission",
             videoSampleInterval = 200.milliseconds,
         ) {
@@ -110,28 +100,5 @@ class ChatListUpdatedUserBluetoothPermissionTest {
             }
 
         override fun openAppSettings() = Unit
-    }
-
-    private class InMemoryDatabaseDriverFactory :
-        SecuredDatabaseDriverFactory,
-        NotSecuredDatabaseDriverFactory {
-
-        private val drivers = mutableListOf<SqlDriver>()
-
-        override fun createDriver(
-            databaseName: String,
-            sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>,
-            version: Int,
-        ): SqlDriver {
-            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-            runBlocking { sqlSchema.create(driver).await() }
-            drivers += driver
-            return driver
-        }
-
-        fun close() {
-            drivers.forEach(SqlDriver::close)
-            drivers.clear()
-        }
     }
 }

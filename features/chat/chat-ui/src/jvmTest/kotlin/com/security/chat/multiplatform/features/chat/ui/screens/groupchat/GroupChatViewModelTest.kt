@@ -43,11 +43,6 @@ class GroupChatViewModelTest {
             model.start(parentScope = backgroundScope)
             val vm = GroupChatViewModel(
                 groupChatModel = model,
-                params = stub { name ->
-                    check(name == "getChatId")
-                    "chat"
-                },
-                pushModel = stub { error("Unexpected push call: $it") },
                 analytics = stub { error("Unexpected analytics call: $it") },
                 dispatcherProvider = object : DispatcherProviderInterface {
                     override val Default = dispatcher

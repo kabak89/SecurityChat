@@ -17,7 +17,6 @@ import com.security.chat.multiplatform.common.core.ui.mappers.toUiLceState
 import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogContent
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogDescriptor
-import com.security.chat.multiplatform.features.chat.component.api.GroupChatComponent
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
 import com.security.chat.multiplatform.features.chat.domain.entity.PickedImage
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.ChatInfoUM
@@ -28,7 +27,6 @@ import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.messageDeletionErrorMapper
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.toReplyQuote
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.toUi
-import com.security.chat.multiplatform.features.push.domain.PushModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -47,8 +45,6 @@ import securitychat.common.localization.generated.resources.group_chat_delete_co
 
 internal class GroupChatViewModel(
     private val groupChatModel: GroupChatModel,
-    private val params: GroupChatComponent,
-    private val pushModel: PushModel,
     private val analytics: Analytics,
     private val dispatcherProvider: DispatcherProviderInterface,
 ) : BaseViewModel<GroupChatState, GroupChatEvent>() {
@@ -69,8 +65,6 @@ internal class GroupChatViewModel(
 
     override fun onPostStart() {
         super.onPostStart()
-
-        groupChatModel.setChatId(id = params.chatId)
 
         groupChatModel.getCurrentMessageFlow()
             .onEach { currentMessage ->
@@ -176,21 +170,13 @@ internal class GroupChatViewModel(
     }
 
     override fun onViewActive() {
-        pushModel.setShowNotificationsForChat(chatId = params.chatId, show = false)
-        pushModel.clearNotificationsForChat(chatId = params.chatId)
         groupChatModel.onViewActive()
         super.onViewActive()
     }
 
     override fun onViewInactive() {
-        pushModel.setShowNotificationsForChat(chatId = params.chatId, show = true)
         groupChatModel.onViewInactive()
         super.onViewInactive()
-    }
-
-    override fun onCleared() {
-        onViewInactive()
-        super.onCleared()
     }
 
     override fun createInitialState(): GroupChatState {
