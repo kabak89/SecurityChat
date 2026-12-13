@@ -1,5 +1,6 @@
 plugins {
     id("securitychat.convention.base")
+    id("securitychat.convention.screenshot")
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
 }
@@ -14,6 +15,7 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.resources)
+            implementation(libs.decompose.extensions.compose.experimental)
 
             api(libs.compose.material3)
             api(libs.decompose.extensions.compose)
@@ -33,6 +35,9 @@ kotlin {
             api(projects.common.localization)
             api(projects.common.error)
             api(projects.common.analytics)
+        }
+        jvmTest.dependencies {
+            implementation(projects.common.coreTest)
         }
     }
 }

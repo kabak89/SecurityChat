@@ -1,10 +1,7 @@
 package com.security.chat.multiplatform.features.chat.ui.screens.root
 
 import androidx.compose.runtime.Composable
-import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.predictiveBackAnimation
-import com.arkivanov.decompose.extensions.compose.stack.animation.slide
-import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.security.chat.multiplatform.common.core.ui.AppChildStack
 import com.security.chat.multiplatform.features.call.ui.screens.root.CallRootScreen
 import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.GroupChatScreen
@@ -13,15 +10,12 @@ import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.GroupC
 public fun ChatRootScreen(
     component: ChatComponent,
 ) {
-    Children(
+    AppChildStack(
         stack = component.childStack,
-        animation = predictiveBackAnimation(
-            backHandler = component.backHandler,
-            fallbackAnimation = stackAnimation(slide()),
-            onBack = component::onBackClicked,
-        ),
-        content = {
-            when (val child = it.instance) {
+        backHandler = component.backHandler,
+        onBack = component::onBackClicked,
+        content = { child ->
+            when (child) {
                 is ChatComponent.Child.GroupChat -> GroupChatScreen(
                     component = child.component,
                 )

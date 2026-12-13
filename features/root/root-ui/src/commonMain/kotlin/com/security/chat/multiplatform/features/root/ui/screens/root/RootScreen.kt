@@ -9,10 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.predictiveBackAnimation
-import com.arkivanov.decompose.extensions.compose.stack.animation.slide
-import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.security.chat.multiplatform.common.core.ui.AppChildStack
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
 import com.security.chat.multiplatform.features.authorize.ui.screens.authorize.AuthorizeScreen
 import com.security.chat.multiplatform.features.main.ui.screens.main.MainScreen
@@ -41,16 +38,13 @@ public fun RootContent(
         onUpdateRestart = onUpdateRestart,
         onUpdateDismiss = onUpdateDismiss,
         content = { modifier ->
-            Children(
+            AppChildStack(
                 modifier = modifier,
                 stack = rootComponent.childStack,
-                animation = predictiveBackAnimation(
-                    backHandler = rootComponent.backHandler,
-                    fallbackAnimation = stackAnimation(slide()),
-                    onBack = rootComponent::onBackClicked,
-                ),
-                content = {
-                    when (val child = it.instance) {
+                backHandler = rootComponent.backHandler,
+                onBack = rootComponent::onBackClicked,
+                content = { child ->
+                    when (child) {
                         is RootComponent.Child.Splash -> SplashScreen(component = child.component)
                         is RootComponent.Child.Authorize -> AuthorizeScreen(component = child.component)
                         is RootComponent.Child.Main -> MainScreen(component = child.component)

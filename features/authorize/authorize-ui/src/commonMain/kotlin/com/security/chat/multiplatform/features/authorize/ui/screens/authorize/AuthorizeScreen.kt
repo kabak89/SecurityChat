@@ -23,10 +23,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.predictiveBackAnimation
-import com.arkivanov.decompose.extensions.compose.stack.animation.slide
-import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.security.chat.multiplatform.common.core.ui.AppChildStack
 import com.security.chat.multiplatform.common.core.ui.Screen
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
 import com.security.chat.multiplatform.features.authorize.component.api.AuthorizeComponent
@@ -73,15 +70,12 @@ private fun AuthorizeContent(
                 .fillMaxSize()
                 .background(overlayColor),
         )
-        Children(
+        AppChildStack(
             stack = component.childStack,
-            animation = predictiveBackAnimation(
-                backHandler = component.backHandler,
-                fallbackAnimation = stackAnimation(slide()),
-                onBack = component::onBackClicked,
-            ),
-            content = {
-                when (val child = it.instance) {
+            backHandler = component.backHandler,
+            onBack = component::onBackClicked,
+            content = { child ->
+                when (child) {
                     is AuthorizeComponent.Child.SignUp -> SignUpScreen(component = child.component)
                     is AuthorizeComponent.Child.SignIn -> SignInScreen(component = child.component)
                 }
