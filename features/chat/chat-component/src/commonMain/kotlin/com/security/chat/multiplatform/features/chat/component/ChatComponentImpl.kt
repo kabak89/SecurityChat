@@ -35,10 +35,7 @@ public class ChatComponentImpl(
             initialConfiguration = run {
                 when (params) {
                     is ChatComponent.Params.GroupChatId -> {
-                        Params.GroupChatParams(
-                            chatId = params.value,
-                            initialText = params.initialText,
-                        )
+                        Params.GroupChatParams(chatId = params.value)
                     }
                 }
             },
@@ -62,7 +59,7 @@ public class ChatComponentImpl(
                         componentContext = componentContext,
                         onExit = onExit,
                         chatId = params.chatId,
-                        initialText = params.initialText,
+                        initialText = this.params.initialText,
                         onMore = {
                             onMore(params.chatId)
                         },
@@ -92,7 +89,6 @@ public class ChatComponentImpl(
         @Serializable
         data class GroupChatParams(
             val chatId: String,
-            val initialText: String? = null,
         ) : Params()
 
         @Serializable

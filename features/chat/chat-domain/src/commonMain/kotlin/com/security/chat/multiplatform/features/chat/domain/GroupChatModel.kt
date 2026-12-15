@@ -9,6 +9,7 @@ import com.security.chat.multiplatform.features.chat.domain.entity.ChatInfo
 import com.security.chat.multiplatform.features.chat.domain.entity.Message
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageQuote
 import com.security.chat.multiplatform.features.chat.domain.entity.PickedImage
+import com.security.chat.multiplatform.features.chat.domain.repo.ChatDraftRepo
 import com.security.chat.multiplatform.features.chat.domain.repo.ChatRepo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +33,7 @@ public interface GroupChatModel : ScopedModel {
     public val deleteMessage: Task1<String, Unit>
     public val markMessagesReadUpTo: Task1<String, Unit>
 
-    public fun setChatId(id: String)
+    public fun setChatId(id: String, initialText: String? = null)
     public fun setCurrentMessageText(text: String)
     public fun getCurrentMessageFlow(): Flow<String>
     public fun getMessagesPager(initialMessageId: String? = null): Flow<PagingData<Message>>
@@ -41,10 +42,12 @@ public interface GroupChatModel : ScopedModel {
     public fun getChatInfoFlow(): Flow<ChatInfo?>
     public fun setReplyQuote(quote: MessageQuote?)
     public fun getReplyQuoteFlow(): Flow<MessageQuote?>
+    public fun flushDraft()
 }
 
 internal class GroupChatModelImpl(
     private val chatRepo: ChatRepo,
+    private val chatDraftRepo: ChatDraftRepo,
     dispatcherProvider: DispatcherProviderInterface,
 ) : GroupChatModel,
     BaseModel(
@@ -52,11 +55,12 @@ internal class GroupChatModelImpl(
     ) {
 
     private val stateFlow: MutableStateFlow<State> = MutableStateFlow(State())
+    private lateinit var draft: ChatDraft
 
     override val sendImage: Task1<PickedImage, Unit> =
         task { photo ->
-            val draft = stateFlow.value
-            val chatId = checkNotNull(draft.chatId)
+            val snapshot = draft.state.value
+            val chatId = checkNotNull(stateFlow.value.chatId)
             val cachedPhoto = chatRepo.copyImageToCache(photo)
             val messageDescriptor = chatRepo.createEncryptedFile(
                 file = cachedPhoto,
@@ -65,40 +69,23 @@ internal class GroupChatModelImpl(
             chatRepo.saveImageMessage(
                 chatId = chatId,
                 message = messageDescriptor,
-                replyToMessageId = draft.replyQuote?.messageId,
+                replyToMessageId = snapshot.replyQuote?.messageId,
             )
-            stateFlow.update { current ->
-                if (current.replyQuote === draft.replyQuote) {
-                    current.copy(replyQuote = null)
-                } else {
-                    current
-                }
-            }
+            draft.sent(snapshot, clearText = false)
         }
 
     override val sendMessage: Task0<Unit> =
         task { ->
-            val draft = stateFlow.value
-            if (draft.currentMessage.isBlank()) return@task
+            val snapshot = draft.state.value
+            if (snapshot.text.isBlank()) return@task
 
-            val chatId = checkNotNull(draft.chatId)
+            val chatId = checkNotNull(stateFlow.value.chatId)
             chatRepo.saveTextMessage(
-                message = draft.currentMessage,
+                message = snapshot.text,
                 chatId = chatId,
-                replyToMessageId = draft.replyQuote?.messageId,
+                replyToMessageId = snapshot.replyQuote?.messageId,
             )
-
-            stateFlow.update { current ->
-                val text = if (current.currentMessage == draft.currentMessage) {
-                    ""
-                } else {
-                    current.currentMessage
-                }
-                current.copy(
-                    currentMessage = text,
-                    replyQuote = current.replyQuote.takeUnless { it === draft.replyQuote },
-                )
-            }
+            draft.sent(snapshot, clearText = true)
         }
 
     override val syncMessages: Task0<Unit> =
@@ -146,21 +133,23 @@ internal class GroupChatModelImpl(
             .launchIn(scope)
     }
 
-    override fun setChatId(id: String) {
+    override fun setChatId(id: String, initialText: String?) {
         if (stateFlow.value.chatId != null) {
             error("Do not change chat id")
         }
 
+        draft = chatDraftRepo.open(id, scope)
+        if (initialText != null) draft.appendSharedText(initialText)
         stateFlow.update { it.copy(chatId = id) }
     }
 
     override fun setCurrentMessageText(text: String) {
-        stateFlow.update { it.copy(currentMessage = text) }
+        draft.setText(text)
     }
 
     override fun getCurrentMessageFlow(): Flow<String> {
-        return stateFlow
-            .map { it.currentMessage }
+        return draft.state
+            .map { it.text }
             .distinctUntilChanged()
     }
 
@@ -180,6 +169,7 @@ internal class GroupChatModelImpl(
 
     override fun onViewInactive() {
         stateFlow.update { it.copy(isActive = false) }
+        draft.flush()
     }
 
     override fun getChatInfoFlow(): Flow<ChatInfo?> {
@@ -196,16 +186,18 @@ internal class GroupChatModelImpl(
     }
 
     override fun setReplyQuote(quote: MessageQuote?) {
-        stateFlow.update { it.copy(replyQuote = quote) }
+        draft.setReply(quote)
     }
 
     override fun getReplyQuoteFlow(): Flow<MessageQuote?> {
-        return stateFlow.map { it.replyQuote }.distinctUntilChanged()
+        return draft.state.map { it.replyQuote }.distinctUntilChanged()
+    }
+
+    override fun flushDraft() {
+        draft.flush()
     }
 
     private data class State(
-        val currentMessage: String = "",
-        val replyQuote: MessageQuote? = null,
         val chatId: String? = null,
         val isActive: Boolean = false,
     )

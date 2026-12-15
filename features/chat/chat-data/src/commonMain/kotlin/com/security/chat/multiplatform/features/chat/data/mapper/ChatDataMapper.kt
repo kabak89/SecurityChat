@@ -61,7 +61,7 @@ internal fun MessageSM.toDomain(
     }
 }
 
-private fun MessageSM.toQuote(imagesDirectoryPath: String): MessageQuote? {
+internal fun MessageSM.toQuote(imagesDirectoryPath: String): MessageQuote? {
     return when (this) {
         is MessageSM.Text -> MessageQuote.Text(messageId = id, text = text)
         is MessageSM.Image -> if (isDownloaded) {

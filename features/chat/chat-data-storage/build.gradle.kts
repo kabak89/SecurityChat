@@ -1,5 +1,6 @@
 plugins {
     id("securitychat.convention.base")
+    alias(libs.plugins.kotlinxSerialization)
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.kotlinCocoapods)
 }
@@ -27,8 +28,11 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.koin.core)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization)
 
             implementation(projects.common.coreDb)
+            implementation(projects.common.encryption)
+            implementation(projects.common.settings)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

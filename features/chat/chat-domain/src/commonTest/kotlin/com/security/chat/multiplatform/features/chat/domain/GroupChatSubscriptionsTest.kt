@@ -9,8 +9,10 @@ import com.security.chat.multiplatform.features.chat.domain.entity.ImageMessageD
 import com.security.chat.multiplatform.features.chat.domain.entity.Message
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageQuote
 import com.security.chat.multiplatform.features.chat.domain.entity.PickedImage
+import com.security.chat.multiplatform.features.chat.domain.repo.ChatDraftRepo
 import com.security.chat.multiplatform.features.chat.domain.repo.ChatRepo
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -111,10 +113,57 @@ class GroupChatSubscriptionsTest {
         }
     }
 
+    @Test
+    fun `failed enqueue leaves the draft and its reply intact`() {
+        runTest {
+            val repo = FakeChatRepo()
+            val model = startModel(repo)
+            val quote = MessageQuote.Text("original", "Hello")
+            model.setCurrentMessageText("answer")
+            model.setReplyQuote(quote)
+            repo.beforeSave = { error("Outbox unavailable") }
+
+            model.sendMessage.start().join()
+
+            assertTrue(repo.savedTextMessages.isEmpty())
+            assertEquals("answer", model.getCurrentMessageFlow().first())
+            assertEquals(quote, model.getReplyQuoteFlow().first())
+        }
+    }
+
+    @Test
+    fun `editing and selecting another reply while sending preserves both new fields`() {
+        runTest {
+            val repo = FakeChatRepo()
+            val model = startModel(repo)
+            val gate = CompletableDeferred<Unit>()
+            repo.beforeSave = { gate.await() }
+            model.setCurrentMessageText("answer")
+            model.setReplyQuote(MessageQuote.Text("original", "Hello"))
+            val sending = model.sendMessage.start()
+            runCurrent()
+
+            val nextQuote = MessageQuote.Text("next", "Hello again")
+            model.setCurrentMessageText("")
+            model.setCurrentMessageText("answer")
+            model.setReplyQuote(nextQuote)
+            gate.complete(Unit)
+            sending.join()
+
+            assertEquals("answer" to "original", repo.savedTextMessages.single())
+            assertEquals("answer", model.getCurrentMessageFlow().first())
+            assertEquals(nextQuote, model.getReplyQuoteFlow().first())
+        }
+    }
+
     private fun TestScope.startModel(repo: FakeChatRepo): GroupChatModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val model = GroupChatModelImpl(
             chatRepo = repo,
+            chatDraftRepo = object : ChatDraftRepo {
+                override fun open(chatId: String, owner: CoroutineScope): ChatDraft = ChatDraft()
+                override suspend fun clearAll() = Unit
+            },
             dispatcherProvider = object : DispatcherProviderInterface {
                 override val Default = dispatcher
                 override val IO = dispatcher
@@ -124,6 +173,7 @@ class GroupChatSubscriptionsTest {
         )
         model.start(parentScope = backgroundScope)
         model.syncMessages.jobFlow.asLceState().launchIn(backgroundScope)
+        model.sendMessage.jobFlow.asLceState().launchIn(backgroundScope)
         model.setChatId(id = "chat")
         return model
     }
@@ -132,6 +182,7 @@ class GroupChatSubscriptionsTest {
         val syncCompleted = CompletableDeferred<Unit>()
         val readMessageIds = mutableListOf<String>()
         val savedTextMessages = mutableListOf<Pair<String, String?>>()
+        var beforeSave: suspend () -> Unit = {}
         var syncCount = 0
         var subscriptionCount = 0
         var messagesActive = false
@@ -169,6 +220,7 @@ class GroupChatSubscriptionsTest {
             chatId: String,
             replyToMessageId: String?,
         ) {
+            beforeSave()
             savedTextMessages += message to replyToMessageId
         }
 

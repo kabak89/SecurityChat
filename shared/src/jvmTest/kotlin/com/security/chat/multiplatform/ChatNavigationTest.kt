@@ -54,6 +54,7 @@ import kotlin.test.assertTrue
 class ChatNavigationTest {
 
     private val lifecycle = LifecycleRegistry()
+    private val dispatcher = StandardTestDispatcher()
     private val back = BackDispatcher()
     private val stateKeeper = StateKeeperDispatcher()
     private lateinit var rootScope: Scope
@@ -70,7 +71,7 @@ class ChatNavigationTest {
         }
 
     @Test
-    fun `notifications stack independent copies and back restores each draft`() {
+    fun `notifications stack separate screens with one current draft per chat`() {
         withMain(MainComponent.Params.GroupChat("A")) { main, push ->
             val first = main.activeGroup()
             val firstModel = first.getDiScope().get<GroupChatModel>()
@@ -92,7 +93,7 @@ class ChatNavigationTest {
             val third = main.activeGroup()
             val thirdModel = third.getDiScope().get<GroupChatModel>()
             assertNotSame(firstModel, thirdModel)
-            assertEquals("", thirdModel.getCurrentMessageFlow().first())
+            assertEquals("first A", thirdModel.getCurrentMessageFlow().first())
             thirdModel.setCurrentMessageText("second A")
             assertEquals(3, main.stack.items.size)
             assertFalse(push.isNotificationForChatMustBeShown("A"))
@@ -110,7 +111,7 @@ class ChatNavigationTest {
             assertTrue(second.getDiScope().closed)
             assertSame(first, main.activeGroup())
             assertSame(firstModel, first.getDiScope().get<GroupChatModel>())
-            assertEquals("first A", firstModel.getCurrentMessageFlow().first())
+            assertEquals("second A", firstModel.getCurrentMessageFlow().first())
             assertFalse(push.isNotificationForChatMustBeShown("A"))
             lifecycle.pause()
             assertTrue(push.isNotificationForChatMustBeShown("A"))
@@ -170,6 +171,7 @@ class ChatNavigationTest {
             assertNull(main.panels.value.details)
             main.list.onGroupChatClicked("B")
             val model = main.activeGroup().getDiScope().get<GroupChatModel>()
+            dispatcher.scheduler.runCurrent()
             assertEquals("shared", model.getCurrentMessageFlow().first())
         }
     }
@@ -412,6 +414,51 @@ class ChatNavigationTest {
         }
     }
 
+    @Test
+    fun `sharing appends to a draft only once across navigation restoration`() {
+        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+            main.activeGroup().getDiScope().get<GroupChatModel>().setCurrentMessageText("draft")
+            main.handleSendText("shared")
+            main.list.onGroupChatClicked("A")
+            val model = main.activeGroup().getDiScope().get<GroupChatModel>()
+            dispatcher.scheduler.runCurrent()
+            assertEquals("draft\nshared", model.getCurrentMessageFlow().first())
+
+            val restoredLifecycle = LifecycleRegistry()
+            try {
+                val restored = MainComponentImpl(
+                    parentScope = rootScope,
+                    componentContext = DefaultComponentContext(
+                        lifecycle = restoredLifecycle,
+                        stateKeeper = StateKeeperDispatcher(stateKeeper.save()),
+                    ),
+                )
+                restoredLifecycle.resume()
+                val copy = restored.activeGroup().getDiScope().get<GroupChatModel>()
+                dispatcher.scheduler.runCurrent()
+                assertEquals("draft\nshared", copy.getCurrentMessageFlow().first())
+            } finally {
+                restoredLifecycle.destroy()
+            }
+        }
+    }
+
+    @Test
+    fun `closing and reopening the last chat restores its draft without advancing time`() {
+        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+            val model = main.activeGroup().getDiScope().get<GroupChatModel>()
+            model.setCurrentMessageText("quick edit")
+            assertTrue(back.back())
+            dispatcher.scheduler.runCurrent()
+
+            main.list.onGroupChatClicked("A")
+            val copy = main.activeGroup().getDiScope().get<GroupChatModel>()
+            assertNotSame(model, copy)
+            dispatcher.scheduler.runCurrent()
+            assertEquals("quick edit", copy.getCurrentMessageFlow().first())
+        }
+    }
+
     private fun MainComponent.activeChat(): ChatComponent {
         return assertIs<MainComponent.Child.Chat>(stack.active.instance).component
     }
@@ -447,11 +494,10 @@ class ChatNavigationTest {
         params: MainComponent.Params,
         block: suspend (MainComponent, PushStorage) -> Unit,
     ) {
-        val dispatcher = StandardTestDispatcher()
         val appScope = CoroutineScope(dispatcher)
         val overrides = module {
             single<CoroutineScope>(named(SCOPE_ID_APP)) { appScope }
-            single<EncryptedSettings> { MemorySettings() }
+            single<EncryptedSettings> { MemorySettings().apply { putString("KEY_USER_ID", "me") } }
             single<PublicSettings> { MemorySettings() }
             single<DispatcherProviderInterface> {
                 object : DispatcherProviderInterface {

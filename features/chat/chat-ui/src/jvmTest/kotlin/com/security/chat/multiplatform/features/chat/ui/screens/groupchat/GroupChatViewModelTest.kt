@@ -117,7 +117,7 @@ class GroupChatViewModelTest {
         override val syncMessages: Task0<Unit> = task { -> }
         override val markMessagesReadUpTo: Task1<String, Unit> = task { _ -> }
 
-        override fun setChatId(id: String) = Unit
+        override fun setChatId(id: String, initialText: String?) = Unit
         override fun setCurrentMessageText(text: String) = Unit
         override fun getCurrentMessageFlow(): Flow<String> = emptyFlow()
         override fun getMessagesPager(initialMessageId: String?): Flow<PagingData<Message>> {
@@ -130,6 +130,7 @@ class GroupChatViewModelTest {
         override fun onViewActive() = Unit
         override fun onViewInactive() = Unit
         override fun getChatInfoFlow(): Flow<ChatInfo?> = emptyFlow()
+        override fun flushDraft() = Unit
     }
 }
 

@@ -37,16 +37,14 @@ public class GroupChatComponentImpl(
         lifecycle.subscribe(
             onCreate = {
                 groupChatModel.start(parentScope = componentCoroutineScope)
-                groupChatModel.setChatId(chatId)
-                if (initialText != null) {
-                    groupChatModel.setCurrentMessageText(initialText)
-                }
+                groupChatModel.setChatId(chatId, initialText)
             },
             onResume = {
                 pushModel.setShowNotificationsForChat(chatId = chatId, show = false)
                 pushModel.clearNotificationsForChat(chatId)
             },
             onPause = {
+                groupChatModel.flushDraft()
                 pushModel.setShowNotificationsForChat(chatId = chatId, show = true)
             },
         )

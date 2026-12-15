@@ -14,6 +14,7 @@ kotlin {
             implementation(libs.paging.common)
 
             implementation(projects.common.error)
+            implementation(projects.common.coreComponent)
             implementation(projects.common.coreTime)
             implementation(projects.common.coreThreading)
             implementation(projects.common.coreFiles)

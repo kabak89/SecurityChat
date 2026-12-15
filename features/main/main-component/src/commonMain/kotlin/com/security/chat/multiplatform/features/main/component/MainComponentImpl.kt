@@ -59,6 +59,7 @@ public class MainComponentImpl(
     private val panelNavigation = PanelsNavigation<Unit, Params, Nothing>()
     private val navigation = StackNavigation<Params>()
     private var pendingSharedText = (params as? MainComponent.Params.ShareText)?.text
+    private val sharedTextByEntry = mutableMapOf<String, String>()
 
     override val panels: Value<ChildPanels<*, ChatsComponent, *, Details, Nothing, Nothing>> =
         childPanels(
@@ -126,7 +127,8 @@ public class MainComponentImpl(
     private fun onChatSelected(chatId: String) {
         val text = pendingSharedText
         pendingSharedText = null
-        val target = Params.GroupChatParams(chatId = chatId, initialText = text)
+        val target = Params.GroupChatParams(chatId)
+        if (text != null) sharedTextByEntry[target.entryId] = text
         if (stack == null) {
             panelNavigation.activateDetails(target)
             return
@@ -208,7 +210,7 @@ public class MainComponentImpl(
                             },
                             params = ChatComponent.Params.GroupChatId(
                                 value = params.chatId,
-                                initialText = params.initialText,
+                                initialText = sharedTextByEntry.remove(params.entryId),
                             ),
                         ),
                     )
@@ -270,7 +272,6 @@ public class MainComponentImpl(
         @Serializable
         data class GroupChatParams(
             val chatId: String,
-            val initialText: String? = null,
             val entryId: String = Uuid.random().toString(),
         ) : Params
 

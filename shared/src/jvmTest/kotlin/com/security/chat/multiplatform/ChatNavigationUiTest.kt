@@ -188,6 +188,7 @@ class ChatNavigationUiTest {
             onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
             assertChatDisplayed(memberCount = 2)
             val left = onNode(hasSetTextAction()).fetchSemanticsNode().positionInRoot.x
+            onNode(hasSetTextAction()).performTextInput("First draft")
 
             mainClock.autoAdvance = false
             try {
@@ -199,6 +200,15 @@ class ChatNavigationUiTest {
                 mainClock.autoAdvance = true
             }
             assertChatDisplayed(memberCount = 3)
+            onNodeWithText("First draft").assertDoesNotExist()
+            onNode(hasSetTextAction()).performTextInput("Second draft")
+            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 2)
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("First draft").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("First draft").assertIsDisplayed()
+            onNodeWithText("Second draft").assertDoesNotExist()
         }
     }
 
