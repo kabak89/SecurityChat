@@ -100,8 +100,10 @@ kotlin {
             implementation(projects.features.settings.settingsData)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.work.runtime)
             implementation(libs.koin.android)
+            implementation(projects.features.chat.chatUi)
         }
         iosMain.dependencies {
             /** Exported: the NSExceptionKt Swift package extends the class this library defines. */

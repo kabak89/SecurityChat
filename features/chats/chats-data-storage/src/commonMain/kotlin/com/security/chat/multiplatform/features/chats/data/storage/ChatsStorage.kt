@@ -21,6 +21,7 @@ public interface ChatsStorage {
     public fun getChatsFlow(): Flow<List<ChatSM>>
     public suspend fun clearAll()
     public suspend fun saveChat(chat: ChatSM)
+    public suspend fun findDirectChatId(senderId: String, recipientId: String): String?
 }
 
 internal class ChatsStorageImpl(
@@ -47,6 +48,7 @@ internal class ChatsStorageImpl(
             val db = dbCreator.getDb()
             db.transaction {
                 db.personalChatTableQueries.removeAll()
+                db.groupChatMemberTableQueries.removeAll()
                 db.groupChatTableQueries.removeAll()
 
                 chats
@@ -128,6 +130,7 @@ internal class ChatsStorageImpl(
                 when (chat) {
                     is ChatSM.GroupChat -> {
                         val table = chat.toTable()
+                        db.groupChatMemberTableQueries.deleteByGroupChatId(chat.id)
                         db.groupChatTableQueries.insert(table)
 
                         chat.members
@@ -173,5 +176,15 @@ internal class ChatsStorageImpl(
                     }
                     .flowOn(dispatcherProvider.IO)
             }
+    }
+
+    override suspend fun findDirectChatId(senderId: String, recipientId: String): String? {
+        if (senderId == recipientId) return null
+        return withContext(dispatcherProvider.IO) {
+            dbCreator.getDb().groupChatTableQueries
+                .findDirectChatIds(senderId = senderId, recipientId = recipientId)
+                .executeAsList()
+                .singleOrNull()
+        }
     }
 }

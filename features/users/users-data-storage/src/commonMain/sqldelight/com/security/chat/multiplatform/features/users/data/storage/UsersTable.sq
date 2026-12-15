@@ -19,3 +19,8 @@ WHERE id = ?;
 
 removeAll:
 DELETE FROM UsersTable;
+
+findIdsByName:
+SELECT id FROM UsersTable
+WHERE name = :name
+LIMIT 2;

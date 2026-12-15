@@ -15,6 +15,7 @@ import com.security.chat.multiplatform.features.chat.data.common.ChatDataHelper
 import com.security.chat.multiplatform.features.chat.data.common.ChatEventsPublisher
 import com.security.chat.multiplatform.features.chat.data.common.ChatPresenceHelper
 import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessageScheduler
+import com.security.chat.multiplatform.features.chat.data.mapper.outgoingTextMessage
 import com.security.chat.multiplatform.features.chat.data.mapper.toDomain
 import com.security.chat.multiplatform.features.chat.data.network.ChatNetworkManager
 import com.security.chat.multiplatform.features.chat.data.network.entity.ChatEventNM
@@ -75,24 +76,16 @@ internal class ChatRepoImpl(
     ) {
         val chat = checkNotNull(chatsStorage.getChat(chatId))
         val userId = checkNotNull(userStorage.getUserId())
-        val recipients = (chat.members + chat.authorId).distinct()
-
-        val timestamp = timeProvider.now().toEpochMilliseconds()
-        val messageId = Uuid.random().toString()
-
-        val messageSm = MessageSM.Text(
-            id = messageId,
-            chatId = chatId,
-            text = message,
-            authorId = userId,
-            timestamp = timestamp,
-            replyToMessageId = replyToMessageId,
-            recipients = recipients.map {
-                MessageRecipientSM(userId = it, status = Status.Created)
-            },
+        outgoingMessageScheduler.saveAndSchedule(
+            outgoingTextMessage(
+                chatId = chatId,
+                authorId = userId,
+                recipientIds = (chat.members + chat.authorId).distinct(),
+                text = message,
+                timestamp = timeProvider.now().toEpochMilliseconds(),
+                replyToMessageId = replyToMessageId,
+            ),
         )
-
-        outgoingMessageScheduler.saveAndSchedule(messageSm)
     }
 
     override suspend fun saveImageMessage(

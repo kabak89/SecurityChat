@@ -18,3 +18,14 @@ WHERE id = ?;
 
 removeAll:
 DELETE FROM GroupChatTable;
+
+findDirectChatIds:
+SELECT chat.id
+FROM GroupChatTable AS chat
+JOIN GroupChatMemberTable AS member ON member.groupChatId = chat.id
+WHERE (chat.authorId = :senderId AND member.userId = :recipientId)
+   OR (chat.authorId = :recipientId AND member.userId = :senderId)
+EXCEPT
+SELECT groupChatId FROM GroupChatMemberTable
+WHERE userId NOT IN (:senderId, :recipientId)
+LIMIT 2;

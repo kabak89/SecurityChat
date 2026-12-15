@@ -132,6 +132,11 @@
     <string name="group_chat_error_not_image_title">Can't send the message</string>
     <string name="group_chat_error_not_image_description">You can only send images</string>
 
+    <string name="confirm_message_title">Send this message?</string>
+    <string name="confirm_message_recipient">To %1$s</string>
+    <string name="confirm_message_send">Send</string>
+    <string name="confirm_message_error">Couldn’t send the message. Open Paranoya and check your chat.</string>
+
     <string name="chat_info_title">Chat info</string>
     <string name="chat_info_add_members">Add members</string>
 

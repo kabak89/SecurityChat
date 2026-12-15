@@ -17,6 +17,7 @@ public interface UsersStorage {
     public suspend fun saveUser(user: UserSM)
     public suspend fun getUser(id: String): UserSM?
     public fun getUserFlow(id: String): Flow<UserSM?>
+    public suspend fun findUniqueUserId(name: String): String?
 }
 
 internal class UsersStorageImpl(
@@ -60,5 +61,11 @@ internal class UsersStorageImpl(
                     }
                     .flowOn(dispatcherProvider.IO)
             }
+    }
+
+    override suspend fun findUniqueUserId(name: String): String? {
+        return withContext(dispatcherProvider.IO) {
+            dbCreator.getDb().usersTableQueries.findIdsByName(name).executeAsList().singleOrNull()
+        }
     }
 }

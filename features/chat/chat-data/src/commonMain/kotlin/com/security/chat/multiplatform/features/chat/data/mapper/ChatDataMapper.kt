@@ -1,5 +1,6 @@
 package com.security.chat.multiplatform.features.chat.data.mapper
 
+import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageRecipientSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
 import com.security.chat.multiplatform.features.chat.domain.entity.Message
@@ -8,6 +9,7 @@ import com.security.chat.multiplatform.features.chat.domain.entity.MessageDirect
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageQuote
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageRecipient
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageStatus
+import kotlin.uuid.Uuid
 
 internal fun MessageSM.toDomain(
     appOwnerId: String,
@@ -70,6 +72,25 @@ internal fun MessageSM.toQuote(imagesDirectoryPath: String): MessageQuote? {
             null
         }
     }
+}
+
+internal fun outgoingTextMessage(
+    chatId: String,
+    authorId: String,
+    recipientIds: List<String>,
+    text: String,
+    timestamp: Long,
+    replyToMessageId: String?,
+): MessageSM.Text {
+    return MessageSM.Text(
+        id = Uuid.random().toString(),
+        chatId = chatId,
+        authorId = authorId,
+        recipients = recipientIds.map { MessageRecipientSM(userId = it, status = Status.Created) },
+        text = text,
+        timestamp = timestamp,
+        replyToMessageId = replyToMessageId,
+    )
 }
 
 private fun Status.toDomain(): MessageStatus {

@@ -14,7 +14,7 @@ import com.security.chat.multiplatform.common.permission.di.permissionModule
 import com.security.chat.multiplatform.common.settings.di.settingsModule
 import com.security.chat.multiplatform.features.add_chat.data.common.di.addChatDataCommonModule
 import com.security.chat.multiplatform.features.chat.data.common.di.chatDataCommonModule
-import com.security.chat.multiplatform.features.chat.data.di.chatDraftDataModule
+import com.security.chat.multiplatform.features.chat.data.di.chatAppDataModule
 import com.security.chat.multiplatform.features.chat.data.network.di.chatDataNetworkModule
 import com.security.chat.multiplatform.features.chat.data.storage.di.chatDataStorageModule
 import com.security.chat.multiplatform.features.chats.data.common.di.chatsDataCommonModule
@@ -60,7 +60,7 @@ internal val commonAppDiModules: List<Module> =
         usersNetworkManager,
 
         chatDataCommonModule,
-        chatDraftDataModule,
+        chatAppDataModule,
 
         userDataStorageModule,
         usersDataStorageModule,

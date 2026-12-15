@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="Paranoya sends text messages to existing one-to-one chats. Launch the returned PendingIntent for the user to review and confirm the message in Paranoya." />

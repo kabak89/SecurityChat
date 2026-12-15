@@ -4,6 +4,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.googleServices)
     alias(libs.plugins.firebaseCrashlytics)
 }
@@ -18,9 +19,15 @@ kotlin {
     }
 
     dependencies {
+        implementation(libs.androidx.appfunctions)
+        implementation(libs.kotlinx.coroutines.core)
         implementation(projects.shared)
         implementation(projects.common.platformSpecific)
     }
+}
+
+dependencies {
+    ksp(libs.androidx.appfunctions.compiler)
 }
 
 android {
