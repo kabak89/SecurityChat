@@ -17,6 +17,7 @@ public class AddMemberComponentImpl(
 ) : AddMemberComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_ADD_MEMBER,
         scopeDefinitions = {
             chatInfoUiModule()
@@ -25,7 +26,6 @@ public class AddMemberComponentImpl(
     ) {
 
     init {
-        getDiScope().linkTo(parentScope)
         doOnCreate {
             val addMemberModel: AddMemberModel = getDiScope().get()
             addMemberModel.start(parentScope = componentCoroutineScope)

@@ -116,12 +116,20 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 internal fun GroupChatScreen(
     component: GroupChatComponent,
+    showBackButton: Boolean,
+    onFullscreenImageChanged: (Boolean) -> Unit,
 ) {
     Screen(
         component = component,
         screenName = "GroupChatScreen",
     ) { state: GroupChatState, vm: GroupChatViewModel ->
         val messages = vm.messages.collectAsLazyPagingItems()
+        if (state.fullscreenImage != null) {
+            DisposableEffect(component) {
+                onFullscreenImageChanged(true)
+                onDispose { onFullscreenImageChanged(false) }
+            }
+        }
 
         GroupChatContent(
             modifier = Modifier
@@ -130,7 +138,7 @@ internal fun GroupChatScreen(
             state = state,
             messages = messages,
             events = vm.viewEvent,
-            onBackClicked = component::onExitClicked,
+            onBackClicked = if (showBackButton) component::onExitClicked else null,
             onMessageEdited = vm::onMessageEdited,
             onImagePicked = vm::onImagePicked,
             onSendMessageClicked = vm::onSendMessageClicked,
@@ -168,6 +176,12 @@ internal fun GroupChatReplyPreview() {
     GroupChatPreview(showDeleteConfirmation = false, showReply = true)
 }
 
+@Preview
+@Composable
+internal fun GroupChatPanePreview() {
+    GroupChatPreview(showDeleteConfirmation = false, onBackClicked = null)
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun GroupChatContent(
@@ -175,7 +189,7 @@ internal fun GroupChatContent(
     state: GroupChatState,
     messages: LazyPagingItems<MessageUM>,
     events: Flow<GroupChatEvent>,
-    onBackClicked: () -> Unit,
+    onBackClicked: (() -> Unit)?,
     onMessageEdited: (String) -> Unit,
     onImagePicked: (PickedImage) -> Unit,
     onSendMessageClicked: () -> Unit,
@@ -399,17 +413,16 @@ internal fun GroupChatContent(
 private fun Toolbar(
     modifier: Modifier = Modifier,
     state: GroupChatState,
-    onBackClicked: () -> Unit,
+    onBackClicked: (() -> Unit)?,
     onSyncClicked: () -> Unit,
     onMoreClicked: () -> Unit,
     onCallClicked: () -> Unit,
 ) {
     ToolbarComponent(
         modifier = modifier,
-        startContent = SideContent.Button(
-            icon = DrawableRes.ic_back,
-            onClicked = onBackClicked,
-        ),
+        startContent = onBackClicked?.let {
+            SideContent.Button(icon = DrawableRes.ic_back, onClicked = it)
+        },
         centerContent = CenterContent.Custom(
             content = {
                 ChatInfoComponent(
@@ -657,7 +670,11 @@ private fun EditMessageComponent(
 }
 
 @Composable
-private fun GroupChatPreview(showDeleteConfirmation: Boolean, showReply: Boolean = false) {
+private fun GroupChatPreview(
+    showDeleteConfirmation: Boolean,
+    showReply: Boolean = false,
+    onBackClicked: (() -> Unit)? = {},
+) {
     val previewMessages = flowOf(
         PagingData.from(
             data = listOf(
@@ -725,7 +742,7 @@ private fun GroupChatPreview(showDeleteConfirmation: Boolean, showReply: Boolean
             ),
             messages = previewMessages,
             events = emptyFlow(),
-            onBackClicked = {},
+            onBackClicked = onBackClicked,
             onMessageEdited = {},
             onImagePicked = {},
             onSendMessageClicked = {},

@@ -2,10 +2,9 @@ package com.security.chat.multiplatform.features.add_chat.data.di
 
 import com.security.chat.multiplatform.features.add_chat.data.repoimpl.AddChatRepoImpl
 import com.security.chat.multiplatform.features.add_chat.domain.repo.AddChatRepo
-import org.koin.core.module.Module
-import org.koin.dsl.module
+import org.koin.dsl.ScopeDSL
 
-public val addChatDataModule: Module = module {
+public fun ScopeDSL.addChatDataModule() {
     factory<AddChatRepo> {
         AddChatRepoImpl(
             networkManagerFactory = get(),

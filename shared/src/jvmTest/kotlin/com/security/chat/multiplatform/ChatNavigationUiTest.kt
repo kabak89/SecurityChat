@@ -1,19 +1,31 @@
 package com.security.chat.multiplatform
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.core.network.ConnectivityObserver
 import com.security.chat.multiplatform.common.settings.EncryptedSettings
 import com.security.chat.multiplatform.fake.MemorySettings
 import com.security.chat.multiplatform.fake.inMemoryDatabaseModule
 import com.security.chat.multiplatform.fake.mockNetworkModule
+import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
+import com.security.chat.multiplatform.features.chats.component.api.ChatsComponent
+import com.security.chat.multiplatform.features.main.component.api.MainComponent
 import com.security.chat.multiplatform.features.root.component.api.RootComponent
 import com.security.chat.multiplatform.testutil.pauseForVideo
 import com.security.chat.multiplatform.testutil.runAppUiTest
@@ -25,8 +37,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.getString
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.koin.core.module.Module
 import org.koin.dsl.module
+import securitychat.common.localization.generated.resources.call_online_participants
+import securitychat.common.localization.generated.resources.chat_info_title
 import securitychat.common.localization.generated.resources.chat_online_members_template
+import securitychat.common.localization.generated.resources.create_chat_title
+import securitychat.common.localization.generated.resources.main_select_chat
+import securitychat.common.localization.generated.resources.profile_login_label
+import securitychat.common.localization.generated.resources.settings_main_profile
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
@@ -35,6 +57,152 @@ class ChatNavigationUiTest {
 
     @Test
     fun `a notification opens a second chat over the first one`() {
+        runAppUiTest(
+            testModules = chatModules(),
+            videoName = "open-two-chats",
+        ) { root ->
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Alice, Me").fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(1.seconds)
+            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 2)
+            onNodeWithText("Alice, Me").assertDoesNotExist()
+            pauseForVideo(1.seconds)
+
+            runOnUiThread {
+                root.handleDeepLink(RootComponent.DeepLink.OpenGroupChat(chatId = "second"))
+            }
+            assertChatDisplayed(memberCount = 3)
+            pauseForVideo(1.seconds)
+        }
+    }
+
+    @OptIn(ExperimentalDecomposeApi::class)
+    @Test
+    fun `wide window keeps the chat list beside conversations and hides it for other screens`() {
+        val width = mutableStateOf(840.dp)
+        runAppUiTest(
+            testModules = chatModules(),
+            videoName = "split-view",
+            size = Size(width = 840f, height = 600f),
+            windowModifier = { Modifier.width(width.value) },
+        ) { root ->
+            val placeholder = getString(StringRes.main_select_chat)
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Alice, Me").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(placeholder).assertIsDisplayed()
+            onNodeWithText("Alice, Me").assertWidthIsEqualTo(320.dp)
+            pauseForVideo(600.milliseconds)
+            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 2)
+            onNodeWithText("Alice, Me").assertIsSelected()
+            onNodeWithText(placeholder).assertDoesNotExist()
+            pauseForVideo(600.milliseconds)
+
+            val main = assertIs<RootComponent.Child.Main>(root.childStack.value.active.instance)
+                .component
+            val details = checkNotNull(main.panels.value.details).instance
+            val first = assertIs<MainComponent.Child.Chat>(details.childStack.value.active.instance)
+            val group = assertIs<ChatComponent.Child.GroupChat>(
+                first.component.childStack.value.active.instance,
+            ).component
+            runOnUiThread { group.onMoreClicked() }
+            onNodeWithText(getString(StringRes.chat_info_title)).assertIsDisplayed()
+            onNodeWithText("Alice, Me").assertIsSelected()
+            pauseForVideo(600.milliseconds)
+            runOnUiThread { main.onBackClicked() }
+            assertChatDisplayed(memberCount = 2)
+            runOnUiThread { group.onCallClicked() }
+            onNodeWithText(getString(StringRes.call_online_participants)).assertIsDisplayed()
+            onNodeWithText("Alice, Me").assertIsSelected()
+            pauseForVideo(600.milliseconds)
+
+            onNodeWithText("Bob, Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 3)
+            onNodeWithText(getString(StringRes.call_online_participants)).assertDoesNotExist()
+            onNodeWithText("Bob, Alice, Me").assertIsSelected()
+            onNode(hasSetTextAction()).performTextInput("Draft")
+            pauseForVideo(600.milliseconds)
+
+            runOnUiThread { width.value = 839.dp }
+            onNodeWithText("Alice, Me").assertDoesNotExist()
+            onNodeWithText("Draft").assertIsDisplayed()
+            pauseForVideo(600.milliseconds)
+            runOnUiThread { width.value = 840.dp }
+            onNodeWithText("Bob, Alice, Me").assertIsSelected()
+            onNodeWithText("Draft").assertIsDisplayed()
+
+            val chats = main.panels.value.main.instance
+            val list = assertIs<ChatsComponent.Child.ChatList>(
+                chats.childStack.value.active.instance,
+            ).component
+            runOnUiThread { list.onSettingsClicked() }
+            onNodeWithText(getString(StringRes.settings_main_profile)).assertIsDisplayed()
+            onNodeWithText("Bob, Alice, Me").assertDoesNotExist()
+            pauseForVideo(600.milliseconds)
+            runOnUiThread {
+                root.handleDeepLink(RootComponent.DeepLink.OpenGroupChat(chatId = "first"))
+            }
+            assertChatDisplayed(memberCount = 2)
+            onNodeWithText("Alice, Me").assertIsSelected()
+            pauseForVideo(600.milliseconds)
+            runOnUiThread { main.onBackClicked() }
+            onNodeWithText(getString(StringRes.settings_main_profile)).assertIsDisplayed()
+            onNodeWithText("Alice, Me").assertDoesNotExist()
+            onNodeWithText(getString(StringRes.settings_main_profile))
+                .performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText(getString(StringRes.profile_login_label)).assertIsDisplayed()
+            onNodeWithText("Bob, Alice, Me").assertDoesNotExist()
+            pauseForVideo(600.milliseconds)
+            val settings = assertIs<MainComponent.Child.Settings>(
+                details.childStack.value.active.instance,
+            ).component
+            runOnUiThread { settings.onBackClicked() }
+            onNodeWithText(getString(StringRes.settings_main_profile)).assertIsDisplayed()
+            runOnUiThread { main.onBackClicked() }
+            onNodeWithText("Bob, Alice, Me").assertIsSelected()
+            onNodeWithText("Draft").assertIsDisplayed()
+
+            runOnUiThread { list.onAddClicked() }
+            onNodeWithText(getString(StringRes.create_chat_title)).assertIsDisplayed()
+            onNodeWithText("Bob, Alice, Me").assertDoesNotExist()
+            pauseForVideo(600.milliseconds)
+            runOnUiThread { main.onBackClicked() }
+            onNodeWithText("Bob, Alice, Me").assertIsSelected()
+            onNodeWithText("Draft").assertIsDisplayed()
+            pauseForVideo(600.milliseconds)
+        }
+    }
+
+    @Test
+    fun `switching chats in split view keeps the message field in place`() {
+        runAppUiTest(
+            testModules = chatModules(),
+            size = Size(width = 840f, height = 600f),
+        ) {
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Alice, Me").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 2)
+            val left = onNode(hasSetTextAction()).fetchSemanticsNode().positionInRoot.x
+
+            mainClock.autoAdvance = false
+            try {
+                onNodeWithText("Bob, Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+                mainClock.advanceTimeBy(64)
+                onNodeWithText("Bob, Alice, Me").assertIsSelected()
+                assertEquals(left, onNode(hasSetTextAction()).fetchSemanticsNode().positionInRoot.x)
+            } finally {
+                mainClock.autoAdvance = true
+            }
+            assertChatDisplayed(memberCount = 3)
+        }
+    }
+
+    private fun chatModules(): List<Module> {
         val session = module {
             single<EncryptedSettings> {
                 MemorySettings().apply {
@@ -50,11 +218,12 @@ class ChatNavigationUiTest {
                 }
             }
         }
+        val firstChat = """{"id":"first","authorId":"Alice","participantIds":["Me"]}"""
         val network = mockNetworkModule { request ->
             val body = when (request.url.encodedPath) {
                 "/chats" -> """
                     {"groupChats":[
-                        {"id":"first","authorId":"Alice","participantIds":["Me"]},
+                        $firstChat,
                         {"id":"second","authorId":"Bob","participantIds":["Me","Alice"]}
                     ]}
                 """.trimIndent()
@@ -64,6 +233,8 @@ class ChatNavigationUiTest {
                     """{"userId":"$id","login":"$id","publicKey":"test-key"}"""
                 }
 
+                "/chats/info" -> firstChat
+                "/profile" -> """{"id":"Me","login":"Me"}"""
                 "/messages" -> """{"messages":[]}"""
                 else -> error("Unexpected request: ${request.url}")
             }
@@ -76,24 +247,7 @@ class ChatNavigationUiTest {
             )
         }
 
-        runAppUiTest(
-            testModules = listOf(session, network, inMemoryDatabaseModule()),
-            videoName = "open-two-chats",
-        ) { root ->
-            waitUntil(timeoutMillis = 5_000) {
-                onAllNodesWithText("Alice, Me").fetchSemanticsNodes().isNotEmpty()
-            }
-            pauseForVideo(1.seconds)
-            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
-            assertChatDisplayed(memberCount = 2)
-            pauseForVideo(1.seconds)
-
-            runOnUiThread {
-                root.handleDeepLink(RootComponent.DeepLink.OpenGroupChat(chatId = "second"))
-            }
-            assertChatDisplayed(memberCount = 3)
-            pauseForVideo(1.seconds)
-        }
+        return listOf(session, network, inMemoryDatabaseModule())
     }
 
     private suspend fun SkikoComposeUiTest.assertChatDisplayed(memberCount: Int) {

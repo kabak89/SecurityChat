@@ -11,14 +11,17 @@ import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.chat_info.component.api.ChatInfoComponent
 import com.security.chat.multiplatform.features.chat_info.data.di.chatInfoDataModule
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class ChatInfoComponentImpl(
     override val chatId: String,
     private val onBack: () -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : ChatInfoComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_CHAT_INFO,
         scopeDefinitions = {
             chatInfoDataModule()

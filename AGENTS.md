@@ -36,7 +36,7 @@ Each feature is split into layered modules with the Gradle path
 | `{name}-data-storage`  | Storage, `*SM` entities, storage mappers                     |
 | `{name}-ui`            | Compose screens, `State`/`Event`/`ViewModel` (`viewModelOf`) |
 | `{name}-component-api` | Decompose root contract + `Child` (sealed)                   |
-| `{name}-component`     | Implementation: `childStack`, Koin load/unload               |
+| `{name}-component`     | Decompose navigation and component-scoped Koin dependencies  |
 
 Reference feature: `features/settings`. For the full skeleton, naming rules, dependency graph and
 checklist, see `.cursor/skills/feature-template/SKILL.md` (and `reference.md` next to it).
@@ -78,20 +78,21 @@ and build commands enforce the rule automatically.
 
 ## Dependency injection (Koin)
 
-Where a Koin module is registered depends on how many places consume it:
+The Koin scope hierarchy follows the Decompose component tree.
 
-- **Used by a single feature:** load it inside that feature's root component. Call
-  `getKoin().loadModules(featureModules)` in `init` and `getKoin().unloadModules(featureModules)` in
-  `doOnDestroy`, so the module lives only while the component is alive and is released on destroy.
-  See
+- Each child implementation requires a `parentScope: Scope` constructor parameter. Its parent
+  passes `parentScope = getDiScope()` in the child factory. Only `RootComponentImpl` passes
+  `parentScope = null` to `BaseComponentImpl`.
+- `BaseComponentImpl` creates a unique scope per instance, links it to its parent, and closes it
+  on destruction. Keep scope linking and module loading in the base class.
+- Register dependencies in the nearest component that owns all their consumers. Define feature
+  modules as `ScopeDSL` extensions and call them in `scopeDefinitions`. Use `scopedOf` or `scoped`
+  for shared instances and `viewModelOf` for ViewModels. See
   [SettingsComponentImpl.kt](features/settings/settings-component/src/commonMain/kotlin/com/security/chat/multiplatform/features/settings/component/SettingsComponentImpl.kt).
-- **Used in several features / app-wide:** move it into the `commonAppDiModules` list in
+- Resolve dependencies through `getDiScope().get<T>()`. Children can use dependencies from their
+  ancestors. Sibling branches keep their own dependencies private.
+- Keep application-wide dependencies in `commonAppDiModules` in
   [CommonAppDiModules.kt](shared/src/commonMain/kotlin/com/security/chat/multiplatform/di/CommonAppDiModules.kt).
-  These modules are loaded once at Koin startup and stay for the whole app lifetime. `*-data-common`
-  modules are typically registered here.
-
-Rule of thumb: keep a module component-scoped for as long as it has a single consumer; promote it to
-`commonAppDiModules` only once a second place needs it.
 
 ## Conventions
 

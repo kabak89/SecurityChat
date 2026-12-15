@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -146,6 +149,7 @@ internal fun ChatListContent(
                         ChatComponent(
                             modifier = Modifier.fillMaxWidth(),
                             chat = chat,
+                            isSelected = chat.id == state.selectedChatId,
                             onChatClicked = {
                                 onGroupChatClicked(chat.id)
                             },
@@ -199,11 +203,19 @@ private fun Divider(
 private fun ChatComponent(
     modifier: Modifier = Modifier,
     chat: ChatItem,
+    isSelected: Boolean,
     onChatClicked: (String) -> Unit,
 ) {
+    val background = if (isSelected) {
+        AppTheme.colors.accent.copy(alpha = 0.3f)
+    } else {
+        Color.Transparent
+    }
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .background(background)
+            .semantics { selected = isSelected }
             .clickable(
                 onClick = {
                     onChatClicked.invoke(chat.id)
@@ -261,11 +273,12 @@ private fun ChatComponent(
 
 @Preview
 @Composable
-internal fun ChatListContentPreview() {
+internal fun ChatListContentPreview(selectedChatId: String? = null) {
     AppTheme {
         ChatListContent(
             modifier = Modifier.fillMaxSize(),
             state = ChatListState(
+                selectedChatId = selectedChatId,
                 loadingState = UiLceState.Ready,
                 chats = Chats(
                     items = listOf(
@@ -306,6 +319,7 @@ internal fun ChatListContentUnreadPreview(useDarkTheme: Boolean = false) {
         ChatListContent(
             modifier = Modifier.fillMaxSize(),
             state = ChatListState(
+                selectedChatId = null,
                 loadingState = UiLceState.Ready,
                 chats = Chats(
                     items = listOf(
@@ -358,6 +372,7 @@ internal fun ChatListContentLoadingPreview() {
         ChatListContent(
             modifier = Modifier.fillMaxSize(),
             state = ChatListState(
+                selectedChatId = null,
                 loadingState = UiLceState.Loading,
                 chats = Chats.EMPTY,
                 errorDialogContent = null,

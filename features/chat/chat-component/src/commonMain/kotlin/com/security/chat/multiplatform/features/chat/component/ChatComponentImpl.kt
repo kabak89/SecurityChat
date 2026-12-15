@@ -11,15 +11,18 @@ import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.call.component.CallComponentImpl
 import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class ChatComponentImpl(
     override val params: ChatComponent.Params,
     private val onExit: () -> Unit,
     private val onMore: (chatId: String) -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : ChatComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_CHAT,
     ) {
 
@@ -55,6 +58,7 @@ public class ChatComponentImpl(
             is Params.GroupChatParams -> {
                 ChatComponent.Child.GroupChat(
                     component = GroupChatComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onExit = onExit,
                         chatId = params.chatId,
@@ -72,6 +76,7 @@ public class ChatComponentImpl(
             is Params.CallParams -> {
                 ChatComponent.Child.Call(
                     component = CallComponentImpl(
+                        parentScope = getDiScope(),
                         chatId = params.chatId,
                         onBack = { navigation.pop() },
                         componentContext = componentContext,

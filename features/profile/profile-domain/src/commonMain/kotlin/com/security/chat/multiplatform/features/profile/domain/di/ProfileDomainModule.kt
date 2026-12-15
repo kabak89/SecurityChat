@@ -4,13 +4,11 @@ import com.security.chat.multiplatform.features.profile.domain.DeleteProfileMode
 import com.security.chat.multiplatform.features.profile.domain.DeleteProfileModelImpl
 import com.security.chat.multiplatform.features.profile.domain.ProfileModel
 import com.security.chat.multiplatform.features.profile.domain.ProfileModelImpl
-import org.koin.core.module.Module
-import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.scopedOf
+import org.koin.dsl.ScopeDSL
 import org.koin.dsl.bind
-import org.koin.dsl.module
 
-public val profileDomainModule: Module =
-    module {
-        singleOf(::ProfileModelImpl) bind ProfileModel::class
-        singleOf(::DeleteProfileModelImpl) bind DeleteProfileModel::class
-    }
+public fun ScopeDSL.profileDomainModule() {
+    scopedOf(::ProfileModelImpl) bind ProfileModel::class
+    scopedOf(::DeleteProfileModelImpl) bind DeleteProfileModel::class
+}

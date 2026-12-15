@@ -2,12 +2,10 @@ package com.security.chat.multiplatform.features.onboarding.ui.di
 
 import com.security.chat.multiplatform.features.onboarding.ui.screens.notificationpermission.NotificationPermissionViewModel
 import com.security.chat.multiplatform.features.onboarding.ui.screens.welcome.WelcomeViewModel
-import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
-import org.koin.dsl.module
+import org.koin.dsl.ScopeDSL
 
-public val onboardingUiModule: Module =
-    module {
-        viewModelOf(::NotificationPermissionViewModel)
-        viewModelOf(::WelcomeViewModel)
-    }
+public fun ScopeDSL.onboardingUiModule() {
+    viewModelOf(::NotificationPermissionViewModel)
+    viewModelOf(::WelcomeViewModel)
+}

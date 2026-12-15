@@ -9,14 +9,17 @@ import com.arkivanov.decompose.value.Value
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.call.component.api.CallComponent
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class CallComponentImpl(
     private val chatId: String,
     private val onBack: () -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : CallComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_CALL,
     ) {
 
@@ -42,6 +45,7 @@ public class CallComponentImpl(
         return when (params) {
             Params.Permissions -> CallComponent.Child.Permissions(
                 component = PermissionsComponentImpl(
+                    parentScope = getDiScope(),
                     onBack = ::onBackClicked,
                     onGranted = { navigation.replaceAll(Params.Main) },
                     componentContext = componentContext,
@@ -50,6 +54,7 @@ public class CallComponentImpl(
 
             Params.Main -> CallComponent.Child.Main(
                 component = CallMainComponentImpl(
+                    parentScope = getDiScope(),
                     chatId = chatId,
                     onBack = ::onBackClicked,
                     componentContext = componentContext,

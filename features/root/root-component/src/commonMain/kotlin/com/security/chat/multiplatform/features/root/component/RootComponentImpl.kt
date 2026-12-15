@@ -39,6 +39,7 @@ public class RootComponentImpl(
 ) : RootComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = null,
         scopeId = SCOPE_ID_UI,
     ) {
 
@@ -64,13 +65,13 @@ public class RootComponentImpl(
         lifecycle.doOnCreate {
             onCreate()
 
-            val dispatcherProvider: DispatcherProviderInterface = getKoin().get()
-            val pushModel: PushModel = getKoin().get()
+            val dispatcherProvider: DispatcherProviderInterface = getDiScope().get()
+            val pushModel: PushModel = getDiScope().get()
             componentCoroutineScope.launch {
                 pushModel.registerCurrentToken()
             }
 
-            val logoutErrorBroadcaster: LogoutErrorBroadcaster = getKoin().get()
+            val logoutErrorBroadcaster: LogoutErrorBroadcaster = getDiScope().get()
             logoutErrorBroadcaster.getLogoutFlow()
                 .onEach {
                     val currentChild =
@@ -86,7 +87,7 @@ public class RootComponentImpl(
                             -> false
                     }
 
-                    val settingsDataHelper: SettingsDataHelper = getKoin().get()
+                    val settingsDataHelper: SettingsDataHelper = getDiScope().get()
 
                     runSuspendCatching {
                         settingsDataHelper.clearLocalStorages()
@@ -170,6 +171,7 @@ public class RootComponentImpl(
         deepLink = null
 
         return MainComponentImpl(
+            parentScope = getDiScope(),
             componentContext = componentContext,
             params = params,
         )
@@ -179,6 +181,7 @@ public class RootComponentImpl(
         componentContext: ComponentContext,
     ): SplashComponent {
         return SplashComponentImpl(
+            parentScope = getDiScope(),
             componentContext = componentContext,
             onSplashFinished = { state ->
                 when {
@@ -194,6 +197,7 @@ public class RootComponentImpl(
         componentContext: ComponentContext,
     ): AuthorizeComponent {
         return AuthorizeComponentImpl(
+            parentScope = getDiScope(),
             componentContext = componentContext,
             onFinished = { state ->
                 when (state.isOnboardingPassed) {
@@ -208,6 +212,7 @@ public class RootComponentImpl(
         componentContext: ComponentContext,
     ): OnboardingComponent {
         return OnboardingComponentImpl(
+            parentScope = getDiScope(),
             componentContext = componentContext,
             onFinished = { navigation.replaceAll(Params.Main) },
         )

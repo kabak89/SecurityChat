@@ -18,6 +18,7 @@ public class ChatInfoMainComponentImpl(
 ) : ChatInfoMainComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_CHAT_INFO_MAIN,
         scopeDefinitions = {
             chatInfoUiModule()
@@ -26,7 +27,6 @@ public class ChatInfoMainComponentImpl(
     ) {
 
     init {
-        getDiScope().linkTo(parentScope)
         doOnCreate {
             val chatInfoModel: ChatInfoModel = getDiScope().get()
             chatInfoModel.start(parentScope = componentCoroutineScope)

@@ -5,6 +5,7 @@ import com.arkivanov.essenty.lifecycle.doOnCreate
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.settings.component.api.SettingsMainComponent
 import com.security.chat.multiplatform.features.settings.domain.SettingsModel
+import org.koin.core.scope.Scope
 
 internal class SettingsMainComponentImpl(
     private val onExit: () -> Unit,
@@ -12,16 +13,18 @@ internal class SettingsMainComponentImpl(
     private val onGoToNotifications: () -> Unit,
     private val onGoToProfile: () -> Unit,
     private val onGoToLogs: () -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : SettingsMainComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_SETTINGS_MAIN,
     ) {
 
     init {
         doOnCreate {
-            val settingsModel: SettingsModel = getKoin().get()
+            val settingsModel: SettingsModel = getDiScope().get()
             settingsModel.start(parentScope = componentCoroutineScope)
         }
     }

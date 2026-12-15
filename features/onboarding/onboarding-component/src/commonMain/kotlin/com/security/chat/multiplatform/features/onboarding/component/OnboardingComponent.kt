@@ -8,7 +8,6 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnCreate
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.onboarding.component.api.OnboardingComponent
 import com.security.chat.multiplatform.features.onboarding.component.api.OnboardingComponent.Child.OnboardingMain
@@ -18,31 +17,30 @@ import com.security.chat.multiplatform.features.onboarding.domain.OnboardingMode
 import com.security.chat.multiplatform.features.onboarding.domain.di.onboardingDomainModule
 import com.security.chat.multiplatform.features.onboarding.ui.di.onboardingUiModule
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class OnboardingComponentImpl(
+    parentScope: Scope,
     componentContext: ComponentContext,
     private val onFinished: () -> Unit,
 ) : OnboardingComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_ONBOARDING,
+        scopeDefinitions = {
+            onboardingUiModule()
+            onboardingDomainModule()
+            onboardingDataModule()
+        },
     ) {
 
     private val navigation = StackNavigation<Params>()
 
     init {
-        val featureModules = listOf(
-            onboardingUiModule,
-            onboardingDomainModule,
-            onboardingDataModule,
-        )
-        getKoin().loadModules(featureModules)
         doOnCreate {
-            val onboardingModel: OnboardingModel = getKoin().get()
+            val onboardingModel: OnboardingModel = getDiScope().get()
             onboardingModel.start(parentScope = componentCoroutineScope)
-        }
-        doOnDestroy {
-            getKoin().unloadModules(featureModules)
         }
     }
 
@@ -67,6 +65,7 @@ public class OnboardingComponentImpl(
             Params.Welcome -> {
                 Welcome(
                     component = WelcomeComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onContinueClicked = { navigation.pushNew(Params.OnboardingMain) },
                         onOnboardingFinished = onFinished,
@@ -77,6 +76,7 @@ public class OnboardingComponentImpl(
             Params.OnboardingMain -> {
                 OnboardingMain(
                     component = OnboardingMainComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onOnboardingFinished = onFinished,
                     ),

@@ -9,6 +9,8 @@ import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.GroupC
 @Composable
 public fun ChatRootScreen(
     component: ChatComponent,
+    showBackButton: Boolean = true,
+    onFullscreenImageChanged: (Boolean) -> Unit = {},
 ) {
     AppChildStack(
         stack = component.childStack,
@@ -18,6 +20,8 @@ public fun ChatRootScreen(
             when (child) {
                 is ChatComponent.Child.GroupChat -> GroupChatScreen(
                     component = child.component,
+                    showBackButton = showBackButton,
+                    onFullscreenImageChanged = onFullscreenImageChanged,
                 )
 
                 is ChatComponent.Child.Call -> CallRootScreen(

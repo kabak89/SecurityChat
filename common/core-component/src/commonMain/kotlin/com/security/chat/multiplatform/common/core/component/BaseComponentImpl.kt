@@ -10,19 +10,17 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import org.koin.core.component.get
-import org.koin.core.context.loadKoinModules
-import org.koin.core.context.unloadKoinModules
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.ScopeDSL
-import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import kotlin.uuid.Uuid
 
 public abstract class BaseComponentImpl(
     componentContext: ComponentContext,
+    parentScope: Scope?,
     scopeId: String,
     scopeDefinitions: (ScopeDSL.() -> Unit)? = null,
 ) : BaseComponent, ComponentContext by componentContext, DiScopeHolder {
@@ -39,60 +37,56 @@ public abstract class BaseComponentImpl(
 
     private val scopeQualifier: Qualifier = named(uniqueScopeId)
 
-    private var diScope: Scope? = null
+    private val diScope: Scope
 
     /** Coroutine scope bound to this component's DI scope lifecycle. */
     protected val componentCoroutineScope: CoroutineScope
-        get() = get(scopeQualifier)
+        get() = diScope.get(scopeQualifier)
 
     init {
         Log.d { "component ${this::class.qualifiedName} created" }
 
-        diScope = getKoin().createScope(
-            scopeId = uniqueScopeId,
-            qualifier = scopeQualifier,
-        )
-
-        Log.d { "scope $uniqueScopeId created" }
-
+        val koin = parentScope?.getKoin() ?: getKoin()
         val componentModule = module {
-            if (scopeDefinitions != null) {
-                scope(scopeQualifier, scopeDefinitions)
-            }
-            single(scopeQualifier) {
-                val errorHandler = CoroutineExceptionHandler { _, e ->
-                    Log.e(e, "error in coroutine scope in $uniqueScopeId DI scope")
-                }
+            scope(scopeQualifier) {
+                scopeDefinitions?.invoke(this)
+                scoped(scopeQualifier) {
+                    val errorHandler = CoroutineExceptionHandler { _, e ->
+                        Log.e(e, "error in coroutine scope in $uniqueScopeId DI scope")
+                    }
 
-                val dispatcherProvider: DispatcherProviderInterface = get()
-                CoroutineScope(
-                    dispatcherProvider.IO +
+                    val dispatcherProvider: DispatcherProviderInterface = get()
+                    CoroutineScope(
+                        dispatcherProvider.IO +
                             SupervisorJob() +
                             errorHandler +
                             CoroutineName(uniqueScopeId),
-                )
-            } bind CoroutineScope::class
+                    )
+                } onClose { it?.cancel() }
+            }
         }
 
-        loadKoinModules(componentModule)
+        koin.loadModules(listOf(componentModule))
+        diScope = koin.createScope(
+            scopeId = uniqueScopeId,
+            qualifier = scopeQualifier,
+        )
+        if (parentScope != null) {
+            diScope.linkTo(parentScope)
+        }
+
+        Log.d { "scope $uniqueScopeId created" }
 
         lifecycle.doOnDestroy {
             Log.d { "component ${this::class.qualifiedName} destroyed" }
             viewModelStore.clear()
 
-            val scopedCoroutineScope: CoroutineScope = get(scopeQualifier)
-            scopedCoroutineScope.cancel()
-
-            diScope?.close()
-
-            unloadKoinModules(componentModule)
+            diScope.close()
+            koin.unloadModules(listOf(componentModule))
 
             Log.d { "scope $uniqueScopeId closed" }
         }
     }
 
-    override fun getDiScope(): Scope {
-        return diScope!!
-    }
-
+    override fun getDiScope(): Scope = diScope
 }

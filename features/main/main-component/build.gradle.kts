@@ -14,6 +14,7 @@ kotlin {
             api(projects.common.coreComponent)
 
             implementation(projects.features.chats.chatsComponent)
+            implementation(projects.features.chats.chatsDomain)
             implementation(projects.features.chat.chatComponent)
             implementation(projects.features.chatInfo.chatInfoComponent)
             implementation(projects.features.settings.settingsComponent)

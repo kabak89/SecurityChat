@@ -8,7 +8,6 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.profile.component.ProfileComponentImpl
 import com.security.chat.multiplatform.features.settings.component.api.SettingsComponent
@@ -20,28 +19,24 @@ import com.security.chat.multiplatform.features.settings.component.api.SettingsC
 import com.security.chat.multiplatform.features.settings.domain.di.settingsDomainModule
 import com.security.chat.multiplatform.features.settings.ui.di.settingsUiModule
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class SettingsComponentImpl(
     private val onExit: () -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : SettingsComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_SETTINGS,
+        scopeDefinitions = {
+            settingsUiModule()
+            settingsDomainModule()
+        },
     ) {
 
     private val navigation = StackNavigation<Params>()
-
-    init {
-        val featureModules = listOf(
-            settingsUiModule,
-            settingsDomainModule,
-        )
-        getKoin().loadModules(featureModules)
-        doOnDestroy {
-            getKoin().unloadModules(featureModules)
-        }
-    }
 
     override val childStack: Value<ChildStack<*, SettingsComponent.Child>> =
         childStack(
@@ -64,6 +59,7 @@ public class SettingsComponentImpl(
             Params.SettingsMain -> {
                 SettingsMain(
                     component = SettingsMainComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onExit = onExit,
                         onGoToTheme = { navigation.push(Params.Theme) },
@@ -77,6 +73,7 @@ public class SettingsComponentImpl(
             Params.Theme -> {
                 Theme(
                     component = ThemeComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onBack = navigation::pop,
                     ),
@@ -86,6 +83,7 @@ public class SettingsComponentImpl(
             Params.Profile -> {
                 Profile(
                     ProfileComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onExit = navigation::pop,
                     ),
@@ -95,6 +93,7 @@ public class SettingsComponentImpl(
             Params.Notifications -> {
                 Notifications(
                     component = NotificationsComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onBack = navigation::pop,
                     ),

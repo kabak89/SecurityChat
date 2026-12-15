@@ -9,6 +9,7 @@ import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
 import com.security.chat.multiplatform.features.chat.domain.di.chatDomainModule
 import com.security.chat.multiplatform.features.chat.ui.di.chatUiModule
 import com.security.chat.multiplatform.features.push.domain.PushModel
+import org.koin.core.scope.Scope
 
 public class GroupChatComponentImpl(
     override val chatId: String,
@@ -16,10 +17,12 @@ public class GroupChatComponentImpl(
     private val onExit: () -> Unit,
     private val onMore: () -> Unit,
     private val onCall: () -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : GroupChatComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_GROUP_CHAT,
         scopeDefinitions = {
             chatUiModule()

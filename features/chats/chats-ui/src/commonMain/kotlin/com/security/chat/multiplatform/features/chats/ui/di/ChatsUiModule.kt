@@ -1,11 +1,9 @@
 package com.security.chat.multiplatform.features.chats.ui.di
 
 import com.security.chat.multiplatform.features.chats.ui.screens.chatlist.ChatListViewModel
-import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
-import org.koin.dsl.module
+import org.koin.dsl.ScopeDSL
 
-public val chatsUiModule: Module =
-    module {
-        viewModelOf(::ChatListViewModel)
-    }
+public fun ScopeDSL.chatsUiModule() {
+    viewModelOf(::ChatListViewModel)
+}

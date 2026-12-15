@@ -1,5 +1,7 @@
 package com.security.chat.multiplatform.testutil
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -52,6 +54,8 @@ internal fun runAppUiTest(
     testModules: List<Module>,
     videoName: String? = null,
     videoSampleInterval: Duration = 40.milliseconds,
+    size: Size = Size(width = 412f, height = 900f),
+    windowModifier: () -> Modifier = { Modifier },
     block: suspend SkikoComposeUiTest.(RootComponent) -> Unit,
 ) {
     val dispatcher = StandardTestDispatcher()
@@ -88,7 +92,7 @@ internal fun runAppUiTest(
         koin.loadModules(listOf(testModule) + testModules)
         appScope = koin.get(named(SCOPE_ID_APP))
         runSkikoComposeUiTest(
-            size = Size(width = 412f, height = 900f),
+            size = size,
             effectContext = dispatcher,
             runTestContext = StandardTestDispatcher(TestCoroutineScheduler()),
             testTimeout = 30.seconds,
@@ -104,7 +108,9 @@ internal fun runAppUiTest(
             }
 
             try {
-                setContent { RootContent(rootComponent) }
+                setContent {
+                    Box(windowModifier()) { RootContent(rootComponent) }
+                }
                 if (videoName == null) {
                     block(rootComponent)
                 } else {

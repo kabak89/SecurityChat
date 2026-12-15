@@ -19,13 +19,16 @@ public fun <T : Any> AppChildStack(
     backHandler: BackHandler,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    shouldAnimate: (T, T) -> Boolean = { _, _ -> true },
     content: @Composable (child: T) -> Unit,
 ) {
     ChildStack(
         stack = stack,
         modifier = modifier,
         animation = stackAnimation(
-            animator = slide(),
+            selector = { child, other, _, _ ->
+                if (shouldAnimate(child.instance, other.instance)) slide() else null
+            },
             predictiveBackParams = {
                 PredictiveBackParams(
                     backHandler = backHandler,

@@ -1,5 +1,6 @@
 package com.security.chat.multiplatform.features.chat.ui.screens.groupchat
 
+import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.core.test.util.ScreenshotTestBase
 import org.junit.jupiter.api.Test
 
@@ -23,6 +24,17 @@ class GroupChatScreenTest : ScreenshotTestBase() {
     fun `delete message confirmation preview`() {
         runScreenshotTest(screenshotName = "GroupChatDeleteConfirmationPreview") {
             GroupChatDeleteConfirmationPreview()
+        }
+    }
+
+    @Test
+    fun `first chat in the details pane has no back button`() {
+        runScreenshotTest(
+            screenshotName = "GroupChatPanePreview",
+            width = 520.dp,
+            height = 600.dp,
+        ) {
+            GroupChatPanePreview()
         }
     }
 }

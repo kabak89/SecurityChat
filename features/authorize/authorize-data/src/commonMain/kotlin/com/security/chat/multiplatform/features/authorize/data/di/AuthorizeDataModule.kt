@@ -4,13 +4,11 @@ import com.security.chat.multiplatform.features.authorize.data.repoimpl.SignInRe
 import com.security.chat.multiplatform.features.authorize.data.repoimpl.SignUpRepoImpl
 import com.security.chat.multiplatform.features.authorize.domain.repo.SignInRepo
 import com.security.chat.multiplatform.features.authorize.domain.repo.SignUpRepo
-import org.koin.core.module.Module
-import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.scopedOf
+import org.koin.dsl.ScopeDSL
 import org.koin.dsl.bind
-import org.koin.dsl.module
 
-public val authorizeDataModule: Module =
-    module {
-        singleOf(::SignInRepoImpl) bind SignInRepo::class
-        singleOf(::SignUpRepoImpl) bind SignUpRepo::class
-    }
+public fun ScopeDSL.authorizeDataModule() {
+    scopedOf(::SignInRepoImpl) bind SignInRepo::class
+    scopedOf(::SignUpRepoImpl) bind SignUpRepo::class
+}

@@ -15,6 +15,7 @@ import com.security.chat.multiplatform.common.permission.entity.Permission
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogContent
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogDescriptor
 import com.security.chat.multiplatform.features.chats.domain.ChatListDisplayManager
+import com.security.chat.multiplatform.features.chats.domain.ChatSelectionManager
 import com.security.chat.multiplatform.features.chats.domain.ChatsModel
 import com.security.chat.multiplatform.features.chats.ui.screens.chatlist.entity.Chats
 import com.security.chat.multiplatform.features.chats.ui.screens.chatlist.mapper.toUi
@@ -37,6 +38,7 @@ import securitychat.common.localization.generated.resources.permissions_open_set
 internal class ChatListViewModel(
     private val chatsModel: ChatsModel,
     private val chatListDisplayManager: ChatListDisplayManager,
+    private val chatSelectionManager: ChatSelectionManager,
     private val permissionsManager: PermissionsManager,
 ) : BaseViewModel<ChatListState, ChatListEvent>() {
 
@@ -83,6 +85,10 @@ internal class ChatListViewModel(
             }
             .launchIn(viewModelScope)
 
+        chatSelectionManager.selectedChatId
+            .onEach { chatId -> updateState { it.copy(selectedChatId = chatId) } }
+            .launchIn(viewModelScope)
+
         chatsModel.isConnectedToInternetFlow()
             .onEach { isConnectedToInternet ->
                 updateState { it.copy(isConnectedToInternet = isConnectedToInternet) }
@@ -107,6 +113,7 @@ internal class ChatListViewModel(
         return ChatListState(
             loadingState = UiLceState.NotStarted,
             chats = Chats.EMPTY,
+            selectedChatId = chatSelectionManager.selectedChatId.value,
             errorDialogContent = null,
             bluetoothPermissionDialogDescriptor = null,
             isConnectedToInternet = true,

@@ -28,7 +28,7 @@ public fun RootContent(
     onUpdateRestart: () -> Unit = {},
     onUpdateDismiss: () -> Unit = {},
 ) {
-    val settingsRepo = remember(rootComponent) { rootComponent.getKoin().get<SettingsRepo>() }
+    val settingsRepo = remember(rootComponent) { rootComponent.getDiScope().get<SettingsRepo>() }
     val themeFlow = remember(settingsRepo) { settingsRepo.getTheme() }
     val theme = themeFlow.collectAsState(Theme.Auto).value
 

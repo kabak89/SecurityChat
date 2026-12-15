@@ -45,6 +45,8 @@
     <string name="notifications_bluetooth_location_restricted_title">Доступ к местоположению не разрешён</string>
     <string name="notifications_bluetooth_location_restricted_message">Разрешите доступ к местоположению в настройках приложения, чтобы искать устройства поблизости по Bluetooth.</string>
 
+    <string name="main_select_chat">Выберите чат</string>
+
     <string name="chat_list_title">Чаты</string>
     <string name="chat_list_title_not_connected">Нет соединения</string>
 

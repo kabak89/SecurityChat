@@ -10,6 +10,7 @@ import com.security.chat.multiplatform.features.chats.ui.screens.chatlist.entity
 internal data class ChatListState(
     val loadingState: UiLceState,
     val chats: Chats,
+    val selectedChatId: String?,
     val errorDialogContent: AlertDialogContent?,
     val bluetoothPermissionDialogDescriptor: AlertDialogDescriptor?,
     val isConnectedToInternet: Boolean,

@@ -15,9 +15,7 @@ public fun ChatsRootScreen(
         onBack = component::onBackClicked,
         content = { child ->
             when (child) {
-                is ChatsComponent.Child.ChatList -> ChatListScreen(
-                    component = child.component,
-                )
+                is ChatsComponent.Child.ChatList -> ChatListScreen(component = child.component)
             }
         },
     )

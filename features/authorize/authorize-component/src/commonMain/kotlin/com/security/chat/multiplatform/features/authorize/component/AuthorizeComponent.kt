@@ -7,7 +7,6 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.authorize.component.api.AuthorizeComponent
 import com.security.chat.multiplatform.features.authorize.component.api.UserState
@@ -15,14 +14,22 @@ import com.security.chat.multiplatform.features.authorize.data.di.authorizeDataM
 import com.security.chat.multiplatform.features.authorize.domain.di.authorizeDomainModule
 import com.security.chat.multiplatform.features.authorize.ui.di.authorizeUiModule
 import kotlinx.serialization.Serializable
+import org.koin.core.scope.Scope
 
 public class AuthorizeComponentImpl(
     private val onFinished: (userState: UserState) -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : AuthorizeComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_AUTHORIZE,
+        scopeDefinitions = {
+            authorizeUiModule()
+            authorizeDomainModule()
+            authorizeDataModule()
+        },
     ) {
 
     private val navigation = StackNavigation<Params>()
@@ -35,18 +42,6 @@ public class AuthorizeComponentImpl(
             handleBackButton = true,
             childFactory = ::createChild,
         )
-
-    init {
-        val featureModules = listOf(
-            authorizeUiModule,
-            authorizeDomainModule,
-            authorizeDataModule,
-        )
-        getKoin().loadModules(featureModules)
-        doOnDestroy {
-            getKoin().unloadModules(featureModules)
-        }
-    }
 
     override fun onBackClicked() {
         navigation.pop()
@@ -64,6 +59,7 @@ public class AuthorizeComponentImpl(
             is Params.SignInParams -> {
                 AuthorizeComponent.Child.SignIn(
                     component = SignInComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         onSignUp = { navigation.push(Params.SignUpParams) },
                         onSignedIn = onFinished,
@@ -74,6 +70,7 @@ public class AuthorizeComponentImpl(
             is Params.SignUpParams -> {
                 AuthorizeComponent.Child.SignUp(
                     component = SignUpComponentImpl(
+                        parentScope = getDiScope(),
                         componentContext = componentContext,
                         goToSignIn = { navigation.pop() },
                         onSignedUp = onFinished,

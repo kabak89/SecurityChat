@@ -6,20 +6,23 @@ import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.authorize.component.api.SignUpComponent
 import com.security.chat.multiplatform.features.authorize.component.api.UserState
 import com.security.chat.multiplatform.features.authorize.domain.SignUpModel
+import org.koin.core.scope.Scope
 
 public class SignUpComponentImpl(
     private val goToSignIn: () -> Unit,
     private val onSignedUp: (userState: UserState) -> Unit,
+    parentScope: Scope,
     componentContext: ComponentContext,
 ) : SignUpComponent,
     BaseComponentImpl(
         componentContext = componentContext,
+        parentScope = parentScope,
         scopeId = SCOPE_ID_SIGN_UP,
     ) {
 
     init {
         doOnCreate {
-            val signUpModel: SignUpModel = getKoin().get()
+            val signUpModel: SignUpModel = getDiScope().get()
             signUpModel.start(parentScope = componentCoroutineScope)
         }
     }
