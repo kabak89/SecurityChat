@@ -44,4 +44,11 @@ class ChatListScreenTest : ScreenshotTestBase() {
             ChatListContentPreview(selectedChatId = "id-2")
         }
     }
+
+    @Test
+    fun `removed group stays in chat list`() {
+        runScreenshotTest(screenshotName = "ChatListReadOnlyPreview") {
+            ChatListReadOnlyPreview()
+        }
+    }
 }

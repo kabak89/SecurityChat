@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 public sealed interface BaseMessageRequest {
     public val id: String
     public val chatId: String
+    public val membershipVersion: Long?
     public val timestamp: Long
     public val replyToMessageId: String?
     public val recipients: List<RecipientCiphertext>

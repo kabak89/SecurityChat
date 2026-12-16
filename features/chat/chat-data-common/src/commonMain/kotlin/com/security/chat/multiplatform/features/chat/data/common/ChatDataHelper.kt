@@ -87,6 +87,8 @@ public interface ChatDataHelper {
     public suspend fun getOneTimeEncryptionKey(): String
 
     public suspend fun deleteMessage(chatId: String, messageId: String, deletedByUserId: String)
+    public suspend fun discardUnsent(userId: String, chatIds: Set<String>)
+    public suspend fun deleteImageFiles(fileId: String)
 }
 
 internal class ChatDataHelperImpl(
@@ -309,11 +311,29 @@ internal class ChatDataHelperImpl(
         }
     }
 
+    override suspend fun discardUnsent(userId: String, chatIds: Set<String>) {
+        withContext(NonCancellable) {
+            chatStorage.discardUnsent(userId, chatIds).forEach { fileId ->
+                deleteImageFiles(fileId)
+            }
+        }
+    }
+
+    override suspend fun deleteImageFiles(fileId: String) {
+        withDownloadLock(fileId) {
+            val imagesDirectory = fileManager.getImagesDirectoryPath()
+            val encryptedDirectory =
+                fileManager.getDataDirectoryPath(FileManager.ENCRYPTED_IMAGES_FOLDER)
+            fileManager.deleteFile(path = "$imagesDirectory/$fileId")
+            fileManager.deleteFile(path = "$encryptedDirectory/$fileId")
+        }
+    }
+
     private suspend fun saveAndConfirmReceivingOfMessages(
         messages: List<ChatMessageNM>,
         chatId: String,
     ): List<MessageSM> {
-        if (messages.isEmpty()) return emptyList()
+        if (messages.isEmpty() || chatsStorage.getChat(chatId)?.isReadOnly == true) return emptyList()
 
         migrateMessageStatuses()
 
@@ -379,6 +399,8 @@ internal class ChatDataHelperImpl(
                     id = response.id,
                     authorId = response.authorId,
                     members = response.participantIds,
+                    isReadOnly = false,
+                    membershipVersion = response.membershipVersion ?: 0L,
                 ),
             )
             checkNotNull(chatsStorage.getChat(chatId))
@@ -493,16 +515,6 @@ internal class ChatDataHelperImpl(
                 Log.e(error, message)
                 null
             }
-    }
-
-    private suspend fun deleteImageFiles(fileId: String) {
-        withDownloadLock(fileId) {
-            val imagesDirectory = fileManager.getImagesDirectoryPath()
-            val encryptedDirectory =
-                fileManager.getDataDirectoryPath(FileManager.ENCRYPTED_IMAGES_FOLDER)
-            fileManager.deleteFile(path = "$imagesDirectory/$fileId")
-            fileManager.deleteFile(path = "$encryptedDirectory/$fileId")
-        }
     }
 
     private class DownloadLock {

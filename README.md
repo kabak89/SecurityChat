@@ -182,6 +182,5 @@ a module's references after an intentional UI change, run its `recordScreenshots
 ./gradlew :features:chat:chat-ui:recordScreenshots
 ```
 
-See [app UI tests](shared/src/jvmTest/README.md) for scenario execution and optional video
-recording,
+See [app UI tests](shared/src/jvmTest/README.md) for running scenarios and viewing their recordings,
 and [audio call documentation](features/call/README.md) for call behavior and protocol details.

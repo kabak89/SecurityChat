@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 public data class TextMessageRequest(
     @SerialName("id") override val id: String,
     @SerialName("chatId") override val chatId: String,
+    @SerialName("membershipVersion") override val membershipVersion: Long?,
     @SerialName("timestamp") override val timestamp: Long,
     @SerialName("recipients") override val recipients: List<RecipientCiphertext>,
     @SerialName("message") val message: String,

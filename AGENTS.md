@@ -145,6 +145,9 @@ The Koin scope hierarchy follows the Decompose component tree.
       `runScreenshotTest`.
     - Every new UI module must apply `id("securitychat.convention.screenshot")` and include
       `projects.common.coreTest` in its `jvmTest` dependencies.
+- **App UI scenarios** tagged with `@Tag("ui")` must record a video. Pass a unique `videoName`
+  to `runAppUiTest` for each scenario. Use `pauseForVideo` to keep important states visible.
+  See [App UI tests](shared/src/jvmTest/README.md).
 
 ## Error handling
 
@@ -173,6 +176,8 @@ project conventions:
 - **Class member order:** declare all properties (`val` / `var`), including overridden and delegated
   properties, at the top of the class body, before any methods. Do not interleave properties and
   methods.
+- **Deferred initialization.** Do not use `lateinit`. Declare the property with an explicit nullable
+  type and initialize it to `null`, for example `private var chatId: String? = null`.
 - **Function order:** declare non-private functions before private functions in each class,
   interface, and file. Preserve the existing order within each group and append new functions
   to the end of their group.
@@ -181,8 +186,9 @@ project conventions:
   `return` when the function returns a value.
 - **Named arguments:** when calling a function with more than two arguments, specify the names of
   all arguments.
-- **Request and response data classes:** do not set default values for constructor parameters.
-  Pass every argument explicitly, including `null` for nullable parameters.
+- **Data class constructor parameters** may have default values only in state classes declared
+  inside subclasses of `BaseModel`. For all other data classes, including screen states, requests,
+  and responses, pass every argument explicitly, including `null` for nullable parameters.
 - **Multiline `if`:** use curly braces around each branch when the `if` spans more than one line.
   Braces may be omitted only when the entire `if`, including its body, fits on one line.
 - **Long-lived Flow subscriptions.** Use `onEach { ... }.launchIn(scope)` when starting a

@@ -19,7 +19,7 @@ internal class MeshMessageCrypto(
     private val log: LogManager,
 ) {
 
-    suspend fun pack(message: MessageSM.Text, now: Long): SignedMeshData? {
+    suspend fun pack(message: MessageSM.Text, now: Long, membershipVersion: Long): SignedMeshData? {
         val keys = userStorage.getKeys() ?: run {
             log.d { "Cannot prepare mesh message=${message.id}, local account keys are missing" }
             return null
@@ -50,6 +50,7 @@ internal class MeshMessageCrypto(
             createdAt = now,
             expiresAt = now + PACKET_DURATION,
             message = TextMessageRequest(
+                membershipVersion = membershipVersion,
                 id = message.id,
                 chatId = message.chatId,
                 timestamp = message.timestamp,

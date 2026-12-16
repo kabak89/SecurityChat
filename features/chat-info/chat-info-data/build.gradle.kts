@@ -11,6 +11,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.common.coreNetwork)
+            implementation(projects.common.error)
 
             implementation(projects.features.chatInfo.chatInfoDomain)
             implementation(projects.features.addChat.addChatDataCommon)

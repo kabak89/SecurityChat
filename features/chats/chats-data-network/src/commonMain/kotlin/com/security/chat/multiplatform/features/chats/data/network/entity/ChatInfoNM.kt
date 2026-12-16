@@ -8,4 +8,5 @@ public data class ChatInfoNM(
     @SerialName("id") val id: String,
     @SerialName("authorId") val authorId: String,
     @SerialName("participantIds") val participantIds: List<String>,
+    @SerialName("membershipVersion") val membershipVersion: Long?,
 )

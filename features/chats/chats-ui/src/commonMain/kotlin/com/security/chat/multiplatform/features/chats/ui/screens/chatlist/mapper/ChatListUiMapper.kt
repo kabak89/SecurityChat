@@ -10,6 +10,7 @@ internal fun Chat.toUi(): ChatItem {
         id = id,
         text = text,
         abbreviation = text.take(2).uppercase(),
-        unreadCount = unreadCount,
+        unreadCount = if (isReadOnly) 0L else unreadCount,
+        isReadOnly = isReadOnly,
     )
 }

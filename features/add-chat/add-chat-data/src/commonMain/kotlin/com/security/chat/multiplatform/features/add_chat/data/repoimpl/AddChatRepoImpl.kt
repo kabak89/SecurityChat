@@ -8,25 +8,20 @@ import com.security.chat.multiplatform.features.add_chat.data.entity.CreateChatR
 import com.security.chat.multiplatform.features.add_chat.data.entity.CreateChatResponse
 import com.security.chat.multiplatform.features.add_chat.data.entity.CreateGroupChatRequest
 import com.security.chat.multiplatform.features.add_chat.data.entity.CreateGroupChatResponse
-import com.security.chat.multiplatform.features.add_chat.data.entity.UserChatsResponse
 import com.security.chat.multiplatform.features.add_chat.domain.entity.CreateChatResult
 import com.security.chat.multiplatform.features.add_chat.domain.entity.FindUserResult
 import com.security.chat.multiplatform.features.add_chat.domain.repo.AddChatRepo
+import com.security.chat.multiplatform.features.chats.data.common.ChatsDataHelper
 import com.security.chat.multiplatform.features.chats.data.storage.ChatsStorage
 import com.security.chat.multiplatform.features.chats.data.storage.entity.ChatSM
 import com.security.chat.multiplatform.features.user.data.storage.UserStorage
-import com.security.chat.multiplatform.features.users.data.network.UsersNetworkManager
-import com.security.chat.multiplatform.features.users.data.network.entity.UserNM
-import com.security.chat.multiplatform.features.users.data.storage.UsersStorage
-import com.security.chat.multiplatform.features.users.data.storage.entity.UserSM
 
 internal class AddChatRepoImpl(
     private val networkManagerFactory: NetworkManagerFactory,
     private val networkConfig: NetworkConfig,
     private val userStorage: UserStorage,
     private val chatsStorage: ChatsStorage,
-    private val usersStorage: UsersStorage,
-    private val usersNetworkManager: UsersNetworkManager,
+    private val chatsDataHelper: ChatsDataHelper,
     private val addChatDataHelper: AddChatDataHelper,
 ) : AddChatRepo {
 
@@ -81,6 +76,8 @@ internal class AddChatRepoImpl(
                 id = response.chatId,
                 authorId = response.authorId,
                 members = response.participantIds,
+                isReadOnly = false,
+                membershipVersion = 0L,
             ),
         )
 
@@ -90,39 +87,6 @@ internal class AddChatRepoImpl(
     }
 
     override suspend fun refreshChatsList() {
-        val response: UserChatsResponse = networkManager.runGet(
-            relativePath = "/chats",
-        )
-
-        val groupChats = response.groupChats
-            .map { chatResponse ->
-                // Ensure members and author are in UsersStorage
-                (chatResponse.participantIds + chatResponse.authorId).distinct()
-                    .forEach { memberId ->
-                        if (usersStorage.getUser(memberId) == null) {
-                            getAndSaveUser(memberId)
-                        }
-                    }
-
-                ChatSM.GroupChat(
-                    id = chatResponse.id,
-                    authorId = chatResponse.authorId,
-                    members = chatResponse.participantIds,
-                )
-            }
-
-        chatsStorage.saveChats(chats = groupChats)
-    }
-
-    private suspend fun getAndSaveUser(id: String): UserNM {
-        val user = usersNetworkManager.getUser(id)
-        usersStorage.saveUser(
-            user = UserSM(
-                id = user.userId,
-                publicKey = user.publicKey,
-                name = user.name,
-            ),
-        )
-        return user
+        chatsDataHelper.refreshChats()
     }
 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
@@ -61,6 +62,7 @@ internal class GroupChatModelImpl(
         task { photo ->
             val snapshot = draft.state.value
             val chatId = checkNotNull(stateFlow.value.chatId)
+            if (chatRepo.readOnlyFlow(chatId).first()) return@task
             val cachedPhoto = chatRepo.copyImageToCache(photo)
             val messageDescriptor = chatRepo.createEncryptedFile(
                 file = cachedPhoto,
@@ -80,6 +82,7 @@ internal class GroupChatModelImpl(
             if (snapshot.text.isBlank()) return@task
 
             val chatId = checkNotNull(stateFlow.value.chatId)
+            if (chatRepo.readOnlyFlow(chatId).first()) return@task
             chatRepo.saveTextMessage(
                 message = snapshot.text,
                 chatId = chatId,
@@ -91,13 +94,16 @@ internal class GroupChatModelImpl(
     override val syncMessages: Task0<Unit> =
         task { ->
             val chatId = checkNotNull(stateFlow.value.chatId)
+            if (chatRepo.readOnlyFlow(chatId).first()) return@task
             chatRepo.fetchMessages(chatId = chatId)
         }
 
     override val deleteMessage: Task1<String, Unit> =
         task { messageId ->
+            val chatId = checkNotNull(stateFlow.value.chatId)
+            if (chatRepo.readOnlyFlow(chatId).first()) return@task
             chatRepo.deleteMessage(
-                chatId = checkNotNull(stateFlow.value.chatId),
+                chatId = chatId,
                 messageId = messageId,
             )
         }
@@ -106,7 +112,7 @@ internal class GroupChatModelImpl(
         task { messageId ->
             val state = stateFlow.value
             val chatId = state.chatId ?: return@task
-            if (!state.isActive) return@task
+            if (!state.isActive || chatRepo.readOnlyFlow(chatId).first()) return@task
             chatRepo.markMessagesReadUpTo(chatId = chatId, messageId = messageId)
         }
 
@@ -118,14 +124,22 @@ internal class GroupChatModelImpl(
             .distinctUntilChanged()
             .flatMapLatest { (chatId, isActive) ->
                 if ((chatId != null) && isActive) {
-                    channelFlow<Unit> {
-                        launch {
-                            syncMessages.startOnSubscribe().join()
-                            launch { chatRepo.subscribeToNewMessages(chatId) }
-                            launch { chatRepo.subscribeToEvents(chatId) }
+                    chatRepo.readOnlyFlow(chatId)
+                        .distinctUntilChanged()
+                        .flatMapLatest { readOnly ->
+                            if (readOnly) {
+                                emptyFlow()
+                            } else {
+                                channelFlow<Unit> {
+                                    launch {
+                                        syncMessages.startOnSubscribe().join()
+                                        launch { chatRepo.subscribeToNewMessages(chatId) }
+                                        launch { chatRepo.subscribeToEvents(chatId) }
+                                    }
+                                    launch { chatRepo.setUserOnline() }
+                                }
+                            }
                         }
-                        launch { chatRepo.setUserOnline() }
-                    }
                 } else {
                     emptyFlow()
                 }

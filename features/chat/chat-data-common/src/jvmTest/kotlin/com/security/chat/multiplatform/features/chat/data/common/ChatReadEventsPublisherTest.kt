@@ -281,6 +281,10 @@ class ChatReadEventsPublisherTest {
         fun publisher(scope: CoroutineScope): ChatEventsPublisher =
             ChatEventsPublisherImpl(
                 chatStorage = storage,
+                chatsStorage = stub { name, _ ->
+                    check(name == "getChat")
+                    null
+                },
                 chatNetworkManager = network,
                 userStorage = userStorage,
                 coroutineScope = scope,

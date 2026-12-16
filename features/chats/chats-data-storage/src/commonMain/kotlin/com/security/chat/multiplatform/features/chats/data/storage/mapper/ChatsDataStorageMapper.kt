@@ -7,5 +7,7 @@ internal fun ChatSM.GroupChat.toTable(): GroupChatTable {
     return GroupChatTable(
         id = id,
         authorId = authorId,
+        isReadOnly = if (isReadOnly) 1L else 0L,
+        membershipVersion = membershipVersion,
     )
 }

@@ -8,5 +8,7 @@ internal fun ChatInfo.toSM(): ChatSM {
         id = id,
         authorId = authorId,
         members = participantIds,
+        isReadOnly = isReadOnly,
+        membershipVersion = membershipVersion,
     )
 }

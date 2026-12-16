@@ -576,6 +576,10 @@ public class MeshMessageService internal constructor(
             return
         }
         val members = chat.members + chat.authorId
+        if (chat.isReadOnly) {
+            storage.discard(row.ownerId, row.packetHash)
+            return
+        }
         if (payload.authorId !in members || row.ownerId !in members) {
             log.d { "Deferred display of mesh message=${message.id}, cached chat membership does not match" }
             return
@@ -624,12 +628,21 @@ public class MeshMessageService internal constructor(
             val texts = chatStorage.getOutgoingTextForMesh(ownerId)
             log.d { "Checked outgoing text messages for BLE (count=${texts.size})" }
             texts.filter { seenMessageIds.add(it.id) }.mapNotNull { message ->
+                val chat = chatsStorage.getChat(message.chatId) ?: return@mapNotNull null
+                if (!chat.isActiveMember(ownerId) || message.recipients.any {
+                        !chat.isActiveMember(
+                            it.userId,
+                        )
+                    }) {
+                    return@mapNotNull null
+                }
                 val stored = storage.getOutgoing(ownerId, message.id)
                 if (stored == null) {
                     return@mapNotNull packOutgoing(
                         ownerId = ownerId,
                         message = message,
                         createdAt = now,
+                        membershipVersion = chat.membershipVersion,
                     )
                 }
                 if (stored.expiresAt <= now || (stored.packet == null && stored.receipt == null)) {
@@ -644,6 +657,7 @@ public class MeshMessageService internal constructor(
                     ownerId = ownerId,
                     message = message,
                     createdAt = stored.expiresAt - PACKET_DURATION,
+                    membershipVersion = chat.membershipVersion,
                 )
             }
         }
@@ -653,9 +667,14 @@ public class MeshMessageService internal constructor(
         ownerId: String,
         message: MessageSM.Text,
         createdAt: Long,
+        membershipVersion: Long,
     ): MeshPacketRow? {
         return attempt("packing outgoing mesh message=${message.id}") {
-            val packet = crypto.pack(message, createdAt) ?: return@attempt null
+            val packet = crypto.pack(
+                message = message,
+                now = createdAt,
+                membershipVersion = membershipVersion,
+            ) ?: return@attempt null
             if (json.encodeToString<MeshFrame>(MeshFrame.Message(packet)).encodeToByteArray().size >
                 MAX_PACKET_BYTES
             ) {
@@ -823,7 +842,15 @@ public class MeshMessageService internal constructor(
             val current = storage.get(row.ownerId, row.packetHash) ?: return false
             val rawPacket = current.packet ?: return false
             if (current.receipt != null || peerId in storage.getSources(row.packetHash)) return false
-            val frame = MeshFrame.Message(json.decodeFromString<SignedMeshData>(rawPacket))
+            val signed = json.decodeFromString<SignedMeshData>(rawPacket)
+            val payload = json.decodeFromString<MeshMessagePayload>(signed.payload)
+            val chat = chatsStorage.getChat(payload.message.chatId)
+            if (chat != null && (!chat.isActiveMember(payload.authorId) ||
+                        payload.message.recipients.any { !chat.isActiveMember(it.recipientId) })
+            ) {
+                return false
+            }
+            val frame = MeshFrame.Message(signed)
             if (current.isExpired(now())) return false
             return !sendPacketOnce(transfer.target, row, frame)
         }
@@ -832,6 +859,16 @@ public class MeshMessageService internal constructor(
         val message = payload.message
         return outgoing.sendDeleteMutex.withLock {
             if (!isCurrentSession(row.ownerId, originDeviceId)) return@withLock false
+            val chat = chatsStorage.getChat(message.chatId) ?: return@withLock false
+            if ((message.membershipVersion ?: 0L) != chat.membershipVersion ||
+                !chat.isActiveMember(row.ownerId) || message.recipients.any {
+                    !chat.isActiveMember(
+                        it.recipientId,
+                    )
+                }
+            ) {
+                return@withLock false
+            }
             val stored = chatStorage.getMessage(chatId = message.chatId, messageId = message.id)
             if (stored == null || stored.authorId != row.ownerId || !stored.hasSameMeshRecipients(
                     payload,

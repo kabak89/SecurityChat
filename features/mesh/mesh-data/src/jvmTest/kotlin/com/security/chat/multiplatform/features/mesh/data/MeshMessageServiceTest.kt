@@ -25,6 +25,7 @@ import com.security.chat.multiplatform.features.chat.data.storage.entity.Message
 import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
 import com.security.chat.multiplatform.features.chats.data.common.ChatsDataHelper
 import com.security.chat.multiplatform.features.chats.data.storage.ChatsStorage
+import com.security.chat.multiplatform.features.chats.data.storage.entity.ChatSM
 import com.security.chat.multiplatform.features.mesh.data.storage.MeshMessageStorage
 import com.security.chat.multiplatform.features.mesh.data.storage.MeshMessagesDb
 import com.security.chat.multiplatform.features.mesh.data.storage.MeshPacketRow
@@ -148,7 +149,16 @@ class MeshMessageServiceTest {
                             else -> error(method)
                         }
                     },
-                    chatsStorage = stub<ChatsStorage> { method, _ -> error(method) },
+                    chatsStorage = stub<ChatsStorage> { method, _ ->
+                        check(method == "getChat")
+                        ChatSM.GroupChat(
+                            id = chatId,
+                            authorId = ownerId,
+                            members = listOf(recipientId, authorId),
+                            isReadOnly = false,
+                            membershipVersion = 0L,
+                        )
+                    },
                     chats = stub<ChatsDataHelper> { method, _ -> error(method) },
                     usersStorage = users,
                     users = stub<UsersDataHelper> { method, _ -> error(method) },
@@ -234,6 +244,7 @@ class MeshMessageServiceTest {
                     createdAt = now,
                     expiresAt = now + PACKET_DURATION,
                     message = TextMessageRequest(
+                        membershipVersion = 0L,
                         id = messageId,
                         chatId = chatId,
                         timestamp = now,

@@ -9,4 +9,5 @@ internal data class ChatInfoState(
     val chatInfoIsLoading: Boolean,
     val chatInfo: ChatInfoUM?,
     val alertDialogDescriptor: AlertDialogDescriptor?,
+    val removingMemberId: String?,
 )

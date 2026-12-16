@@ -5,4 +5,5 @@ public data class Chat(
     val author: ChatMember,
     val members: List<ChatMember>,
     val unreadCount: Long,
+    val isReadOnly: Boolean,
 )

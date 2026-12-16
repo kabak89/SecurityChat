@@ -7,5 +7,11 @@ public sealed interface ChatSM {
         override val id: String,
         val authorId: String,
         val members: List<String>,
-    ) : ChatSM
+        val isReadOnly: Boolean,
+        val membershipVersion: Long,
+    ) : ChatSM {
+        public fun isActiveMember(userId: String): Boolean {
+            return !isReadOnly && (userId == authorId || userId in members)
+        }
+    }
 }

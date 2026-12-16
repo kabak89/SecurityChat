@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -156,6 +157,34 @@ class GroupChatSubscriptionsTest {
         }
     }
 
+    @Test
+    fun `removing a member suspends sending and subscriptions until readmission`() {
+        runTest {
+            val repo = FakeChatRepo()
+            val model = startModel(repo)
+            repo.syncCompleted.complete(Unit)
+            model.onViewActive()
+            runCurrent()
+            assertTrue(repo.messagesActive)
+            repo.readOnly.value = true
+            runCurrent()
+            assertFalse(repo.messagesActive)
+            assertFalse(repo.eventsActive)
+            model.setCurrentMessageText("saved draft")
+            model.sendMessage.start().join()
+            model.markMessagesReadUpTo.start("unread").join()
+            assertTrue(repo.savedTextMessages.isEmpty())
+            assertTrue(repo.readMessageIds.isEmpty())
+            assertEquals("saved draft", model.getCurrentMessageFlow().first())
+            repo.readOnly.value = false
+            runCurrent()
+            assertTrue(repo.messagesActive)
+            assertTrue(repo.eventsActive)
+            model.sendMessage.start().join()
+            assertEquals("saved draft", repo.savedTextMessages.single().first)
+        }
+    }
+
     private fun TestScope.startModel(repo: FakeChatRepo): GroupChatModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val model = GroupChatModelImpl(
@@ -179,6 +208,7 @@ class GroupChatSubscriptionsTest {
     }
 
     private class FakeChatRepo : ChatRepo {
+        val readOnly = MutableStateFlow(false)
         val syncCompleted = CompletableDeferred<Unit>()
         val readMessageIds = mutableListOf<String>()
         val savedTextMessages = mutableListOf<Pair<String, String?>>()
@@ -247,5 +277,6 @@ class GroupChatSubscriptionsTest {
             error("Unused")
 
         override suspend fun deleteMessage(chatId: String, messageId: String) = Unit
+        override fun readOnlyFlow(chatId: String): Flow<Boolean> = readOnly
     }
 }

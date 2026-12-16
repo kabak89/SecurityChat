@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -111,6 +112,7 @@ import securitychat.common.icons_kit.generated.resources.ic_info
 import securitychat.common.icons_kit.generated.resources.ic_remove
 import securitychat.common.icons_kit.generated.resources.ic_send
 import securitychat.common.localization.generated.resources.group_chat_cancel_reply
+import securitychat.common.localization.generated.resources.group_chat_removed
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -180,6 +182,12 @@ internal fun GroupChatReplyPreview() {
 @Composable
 internal fun GroupChatPanePreview() {
     GroupChatPreview(showDeleteConfirmation = false, onBackClicked = null)
+}
+
+@Preview
+@Composable
+internal fun GroupChatReadOnlyPreview() {
+    GroupChatPreview(showDeleteConfirmation = false, readOnly = true)
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -346,30 +354,40 @@ internal fun GroupChatContent(
                 targetValue = editPanelBottomPadding,
                 label = "editPanelBottomPadding",
             )
-            EditMessageComponent(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .hazeEffect(
-                        state = hazeState,
-                        style = hazeStyle,
-                    )
-                    .background(AppTheme.colors.backgroundSecondary.copy(alpha = 0.5f))
-                    .padding(bottom = animatedPadding)
-                    .onGloballyPositioned {
-                        val bottomPaddingInPixels = with(localDensity) {
-                            editPanelBottomPadding.toPx()
-                        }.toInt()
-                        editMessageComponentHeight = it.size.height + bottomPaddingInPixels
-                    },
-                message = state.message,
-                replyQuote = state.replyQuote,
-                onQuoteClicked = onQuoteClicked,
-                onCancelReplyClicked = onCancelReplyClicked,
-                onMessageEdited = onMessageEdited,
-                onAttachClicked = photoPickerLauncher::launch,
-                onSendMessageClicked = onSendMessageClicked,
-            )
+            val panelModifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .hazeEffect(
+                    state = hazeState,
+                    style = hazeStyle,
+                )
+                .background(AppTheme.colors.backgroundSecondary.copy(alpha = 0.5f))
+                .padding(bottom = animatedPadding)
+                .onGloballyPositioned {
+                    val bottomPaddingInPixels = with(localDensity) {
+                        editPanelBottomPadding.toPx()
+                    }.toInt()
+                    editMessageComponentHeight = it.size.height + bottomPaddingInPixels
+                }
+            if (state.chatInfo.isReadOnly) {
+                Text(
+                    modifier = panelModifier.padding(16.dp),
+                    text = stringResource(StringRes.group_chat_removed),
+                    color = AppTheme.colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                EditMessageComponent(
+                    modifier = panelModifier,
+                    message = state.message,
+                    replyQuote = state.replyQuote,
+                    onQuoteClicked = onQuoteClicked,
+                    onCancelReplyClicked = onCancelReplyClicked,
+                    onMessageEdited = onMessageEdited,
+                    onAttachClicked = photoPickerLauncher::launch,
+                    onSendMessageClicked = onSendMessageClicked,
+                )
+            }
             AnimatedContent(
                 targetState = fullscreenImage,
                 modifier = Modifier
@@ -433,24 +451,28 @@ private fun Toolbar(
                 )
             },
         ),
-        endContent = SideContent.Custom(
-            content = {
-                Row {
-                    SyncComponent(
-                        syncState = state.syncState,
-                        onSyncClicked = onSyncClicked,
-                    )
-                    ButtonContent(
-                        icon = DrawableRes.ic_info,
-                        onClicked = onMoreClicked,
-                    )
-                    ButtonContent(
-                        icon = DrawableRes.ic_call,
-                        onClicked = onCallClicked,
-                    )
-                }
-            },
-        ),
+        endContent = if (state.chatInfo.isReadOnly) {
+            null
+        } else {
+            SideContent.Custom(
+                content = {
+                    Row {
+                        SyncComponent(
+                            syncState = state.syncState,
+                            onSyncClicked = onSyncClicked,
+                        )
+                        ButtonContent(
+                            icon = DrawableRes.ic_info,
+                            onClicked = onMoreClicked,
+                        )
+                        ButtonContent(
+                            icon = DrawableRes.ic_call,
+                            onClicked = onCallClicked,
+                        )
+                    }
+                },
+            )
+        },
     )
 }
 
@@ -673,6 +695,7 @@ private fun EditMessageComponent(
 private fun GroupChatPreview(
     showDeleteConfirmation: Boolean,
     showReply: Boolean = false,
+    readOnly: Boolean = false,
     onBackClicked: (() -> Unit)? = {},
 ) {
     val previewMessages = flowOf(
@@ -737,7 +760,8 @@ private fun GroupChatPreview(
                 messageMenuId = null,
                 deletingMessageId = null,
                 chatInfo = ChatInfoUM(
-                    text = rawPrintableText("online 1/12"),
+                    text = rawPrintableText(if (readOnly) "Read only" else "online 1/12"),
+                    isReadOnly = readOnly,
                 ),
             ),
             messages = previewMessages,

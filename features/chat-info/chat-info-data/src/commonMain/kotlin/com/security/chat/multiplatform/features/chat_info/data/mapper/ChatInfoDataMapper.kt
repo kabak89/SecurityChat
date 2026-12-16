@@ -8,5 +8,7 @@ internal fun CreateGroupChatResponse.toData(): ChatInfo {
         id = chatId,
         authorId = authorId,
         participantIds = participantIds,
+        isReadOnly = false,
+        membershipVersion = 0L,
     )
 }

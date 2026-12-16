@@ -4,5 +4,14 @@ import androidx.compose.runtime.Immutable
 
 @Immutable
 internal data class ChatInfoUM(
-    val isAddMembersAllowed: Boolean,
+    val canManageMembers: Boolean,
+    val members: List<ChatMemberUM>,
+    val isReadOnly: Boolean,
+)
+
+@Immutable
+internal data class ChatMemberUM(
+    val id: String,
+    val username: String,
+    val isAuthor: Boolean,
 )

@@ -52,7 +52,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 internal fun runAppUiTest(
     testModules: List<Module>,
-    videoName: String? = null,
+    videoName: String,
     videoSampleInterval: Duration = 40.milliseconds,
     size: Size = Size(width = 412f, height = 900f),
     windowModifier: () -> Modifier = { Modifier },
@@ -97,30 +97,26 @@ internal fun runAppUiTest(
             runTestContext = StandardTestDispatcher(TestCoroutineScheduler()),
             testTimeout = 30.seconds,
         ) {
-            lateinit var rootComponent: RootComponentImpl
-            runOnUiThread {
-                rootComponent = RootComponentImpl(
+            val rootComponent = runOnUiThread {
+                val root = RootComponentImpl(
                     onCreate = { koin.get<AppLifecycleChanger>().onAppStarted() },
                     initialDeepLink = null,
                     componentContext = DefaultComponentContext(lifecycle),
                 )
                 lifecycle.resume()
+                root
             }
 
             try {
                 setContent {
                     Box(windowModifier()) { RootContent(rootComponent) }
                 }
-                if (videoName == null) {
-                    block(rootComponent)
-                } else {
-                    recordVideo(
-                        name = videoName,
-                        onVideoRecorded = { recordedVideo = it },
-                        sampleInterval = videoSampleInterval,
-                        block = { block(rootComponent) },
-                    )
-                }
+                recordVideo(
+                    name = videoName,
+                    onVideoRecorded = { recordedVideo = it },
+                    sampleInterval = videoSampleInterval,
+                    block = { block(rootComponent) },
+                )
             } finally {
                 appScope.cancel()
                 runOnUiThread { lifecycle.destroy() }

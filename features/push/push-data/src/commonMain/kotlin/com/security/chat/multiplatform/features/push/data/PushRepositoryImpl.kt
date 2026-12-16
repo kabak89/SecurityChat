@@ -63,6 +63,12 @@ public class PushRepositoryImpl(
         serializedMessages: String,
         chatId: String,
     ): NotificationInfo {
+        if (chatsDataHelper.getChatInfo(chatId)?.isReadOnly == true) {
+            chatsDataHelper.refreshChats()
+            if (chatsDataHelper.getChatInfo(chatId)?.isReadOnly != false) {
+                return NotificationInfo(title = "", messages = emptyList())
+            }
+        }
         val messagesTexts = chatDataHelper.processPushPayload(
             serializedMessages = serializedMessages,
             chatId = chatId,
@@ -74,6 +80,7 @@ public class PushRepositoryImpl(
             requireNotNull(chatsDataHelper.getChatInfo(chatId))
         }
 
+        if (groupChat.isReadOnly) return NotificationInfo(title = "", messages = emptyList())
         val userId = requireNotNull(userStorage.getUserId())
 
         val title = (listOf(groupChat.authorId) + groupChat.participantIds - userId)

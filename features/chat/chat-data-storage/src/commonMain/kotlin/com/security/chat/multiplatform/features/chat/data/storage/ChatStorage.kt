@@ -125,6 +125,7 @@ public interface ChatStorage {
     ): Boolean
 
     public suspend fun getOutgoingTextForMesh(userId: String): List<MessageSM.Text>
+    public suspend fun discardUnsent(userId: String, chatIds: Set<String>): List<String>
 }
 
 internal class ChatStorageImpl(
@@ -678,40 +679,11 @@ internal class ChatStorageImpl(
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.transactionWithResult {
-                val message = db.messageTableQueries.getMessage(
-                    messageId = messageId,
+                db.deleteLocalMessage(
                     chatId = chatId,
-                    mapper = ::JoinedMessageRow,
-                ).executeAsOneOrNull()
-                if (message != null && message.authorId != deletedByUserId) {
-                    Log.e("Skipped deletion by another author: messageId=$messageId")
-                    return@transactionWithResult null
-                }
-                db.deletedMessagesQueries.insert(
                     messageId = messageId,
-                    chatId = chatId,
                     deletedByUserId = deletedByUserId,
                 )
-                db.pendingMessageDeletionsQueries.remove(
-                    chatId = chatId,
-                    messageId = messageId,
-                    authorId = deletedByUserId,
-                )
-                if (message == null) return@transactionWithResult null
-                db.messageReceivedEventsQueries.removeByMessageId(
-                    messageId = messageId,
-                    chatId = chatId,
-                )
-                db.messageReadEventsQueries.removeByMessageId(
-                    messageId = messageId,
-                    chatId = chatId,
-                )
-                db.messageRecipientsQueries.removeById(messageId)
-                db.messageStatusMigrationQueries.removeById(messageId)
-                db.textMessageTableQueries.removeById(messageId)
-                db.imageMessageTableQueries.removeById(messageId)
-                db.messageTableQueries.removeById(messageId)
-                message.fileId
             }
         }
     }
@@ -771,6 +743,35 @@ internal class ChatStorageImpl(
         }
     }
 
+    override suspend fun discardUnsent(userId: String, chatIds: Set<String>): List<String> {
+        if (chatIds.isEmpty()) return emptyList()
+        return withContext(dispatcherProvider.IO) {
+            val db = dbCreator.getDb()
+            db.transactionWithResult {
+                chatIds.chunked(500).flatMap { ids ->
+                    val pending = db.messageRecipientsQueries.getUndeliveredForChats(
+                        userId = userId,
+                        chatIds = ids,
+                    )
+                        .executeAsList()
+                    val files = pending.mapNotNull { message ->
+                        db.deleteLocalMessage(
+                            chatId = message.chatId,
+                            messageId = message.id,
+                            deletedByUserId = userId,
+                        )
+                    }
+                    /** Keep messages with delivery evidence, but never retry the remaining recipients. */
+                    db.messageRecipientsQueries.removeUnsentRecipients(
+                        userId = userId,
+                        chatIds = ids,
+                    )
+                    files
+                }
+            }
+        }
+    }
+
     private suspend fun ChatDb.persistMessage(message: MessageSM) {
         if (deletedMessagesQueries.isDeleted(
                 messageId = message.id,
@@ -816,5 +817,46 @@ internal class ChatStorageImpl(
         return rows.mapNotNull { row ->
             row.toSM(recipients = recipientsByMessageId[row.id].orEmpty())
         }
+    }
+
+    private suspend fun ChatDb.deleteLocalMessage(
+        chatId: String,
+        messageId: String,
+        deletedByUserId: String,
+    ): String? {
+        val message = messageTableQueries.getMessage(
+            messageId = messageId,
+            chatId = chatId,
+            mapper = ::JoinedMessageRow,
+        ).executeAsOneOrNull()
+        if (message != null && message.authorId != deletedByUserId) {
+            Log.e("Skipped deletion by another author: messageId=$messageId")
+            return null
+        }
+        deletedMessagesQueries.insert(
+            messageId = messageId,
+            chatId = chatId,
+            deletedByUserId = deletedByUserId,
+        )
+        pendingMessageDeletionsQueries.remove(
+            chatId = chatId,
+            messageId = messageId,
+            authorId = deletedByUserId,
+        )
+        if (message == null) return null
+        messageReceivedEventsQueries.removeByMessageId(
+            messageId = messageId,
+            chatId = chatId,
+        )
+        messageReadEventsQueries.removeByMessageId(
+            messageId = messageId,
+            chatId = chatId,
+        )
+        messageRecipientsQueries.removeById(messageId)
+        messageStatusMigrationQueries.removeById(messageId)
+        textMessageTableQueries.removeById(messageId)
+        imageMessageTableQueries.removeById(messageId)
+        messageTableQueries.removeById(messageId)
+        return message.fileId
     }
 }

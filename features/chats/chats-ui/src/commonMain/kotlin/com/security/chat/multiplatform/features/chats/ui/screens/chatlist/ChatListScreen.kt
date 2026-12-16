@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.stringResource
 import securitychat.common.icons_kit.generated.resources.ic_add
 import securitychat.common.icons_kit.generated.resources.ic_settings
+import securitychat.common.localization.generated.resources.chat_list_read_only
 import securitychat.common.localization.generated.resources.chat_list_title
 import securitychat.common.localization.generated.resources.chat_list_title_not_connected
 
@@ -248,7 +249,14 @@ private fun ChatComponent(
             color = AppTheme.colors.textPrimary,
             style = AppTheme.typography.title2,
         )
-        if (chat.unreadCount > 0L) {
+        if (chat.isReadOnly) {
+            Text(
+                modifier = Modifier.padding(start = 12.dp),
+                text = stringResource(StringRes.chat_list_read_only),
+                color = AppTheme.colors.textSuppressed,
+                style = AppTheme.typography.annotation,
+            )
+        } else if (chat.unreadCount > 0L) {
             Spacer(modifier = Modifier.width(12.dp))
             Box(
                 modifier = Modifier
@@ -273,7 +281,13 @@ private fun ChatComponent(
 
 @Preview
 @Composable
-internal fun ChatListContentPreview(selectedChatId: String? = null) {
+internal fun ChatListReadOnlyPreview() {
+    ChatListContentPreview(readOnly = true)
+}
+
+@Preview
+@Composable
+internal fun ChatListContentPreview(selectedChatId: String? = null, readOnly: Boolean = false) {
     AppTheme {
         ChatListContent(
             modifier = Modifier.fillMaxSize(),
@@ -287,12 +301,14 @@ internal fun ChatListContentPreview(selectedChatId: String? = null) {
                             text = "user_1",
                             abbreviation = "U1",
                             unreadCount = 0L,
+                            isReadOnly = readOnly,
                         ),
                         ChatItem(
                             id = "id-2",
                             text = "user_2",
                             abbreviation = "U2",
                             unreadCount = 0L,
+                            isReadOnly = false,
                         ),
                     ),
                 ),
@@ -328,24 +344,28 @@ internal fun ChatListContentUnreadPreview(useDarkTheme: Boolean = false) {
                             text = "user_1",
                             abbreviation = "U1",
                             unreadCount = 1L,
+                            isReadOnly = false,
                         ),
                         ChatItem(
                             id = "id-2",
                             text = "user_2",
                             abbreviation = "U2",
                             unreadCount = 12L,
+                            isReadOnly = false,
                         ),
                         ChatItem(
                             id = "id-3",
                             text = "Alice, Bob, Charlie, Diana, Elizabeth, Frank, George, Helen",
                             abbreviation = "AB",
                             unreadCount = 1234L,
+                            isReadOnly = false,
                         ),
                         ChatItem(
                             id = "id-4",
                             text = "Alice, Bob, Charlie, Diana, Elizabeth, Frank, George, Helen",
                             abbreviation = "AB",
                             unreadCount = 0L,
+                            isReadOnly = false,
                         ),
                     ),
                 ),

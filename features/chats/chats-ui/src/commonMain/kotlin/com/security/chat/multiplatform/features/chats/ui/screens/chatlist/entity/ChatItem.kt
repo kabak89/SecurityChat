@@ -8,4 +8,5 @@ internal data class ChatItem(
     val text: String,
     val abbreviation: String,
     val unreadCount: Long,
+    val isReadOnly: Boolean,
 )

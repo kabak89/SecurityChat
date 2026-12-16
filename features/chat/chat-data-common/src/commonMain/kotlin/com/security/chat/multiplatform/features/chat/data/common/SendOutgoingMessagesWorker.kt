@@ -13,6 +13,7 @@ import com.security.chat.multiplatform.features.chat.data.network.entity.network
 import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
+import com.security.chat.multiplatform.features.chats.data.storage.ChatsStorage
 import com.security.chat.multiplatform.features.user.data.storage.UserStorage
 import com.security.chat.multiplatform.features.users.data.network.UsersNetworkManager
 import com.security.chat.multiplatform.features.users.data.storage.UsersStorage
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 
 internal class SendOutgoingMessagesWorker(
     private val chatStorage: ChatStorage,
+    private val chatsStorage: ChatsStorage,
     private val userStorage: UserStorage,
     private val usersStorage: UsersStorage,
     private val usersNetworkManager: UsersNetworkManager,
@@ -76,12 +78,18 @@ internal class SendOutgoingMessagesWorker(
     }
 
     private suspend fun send(message: MessageSM) {
+        val chat = chatsStorage.getChat(message.chatId) ?: return
+        if (chat.isReadOnly) {
+            chatDataHelper.discardUnsent(message.authorId, setOf(message.chatId))
+            return
+        }
+        if (!chat.isActiveMember(message.authorId)) return
         val isReply = message.replyToMessageId != null
         val key = when (message) {
             is MessageSM.Text -> chatDataHelper.getOneTimeEncryptionKey()
             is MessageSM.Image -> message.key
         }
-        val storedRecipientIds = message.recipients.map { it.userId }
+        val storedRecipientIds = message.recipients.map { it.userId }.filter(chat::isActiveMember)
         val recipientIds = if (isReply) {
             (storedRecipientIds + message.authorId).distinct()
         } else {
@@ -108,6 +116,7 @@ internal class SendOutgoingMessagesWorker(
         }
         val request = when (message) {
             is MessageSM.Text -> TextMessageRequest(
+                membershipVersion = chat.membershipVersion,
                 id = message.id,
                 chatId = message.chatId,
                 timestamp = message.timestamp,
@@ -126,6 +135,7 @@ internal class SendOutgoingMessagesWorker(
                     if (error.statusCode != HttpStatusCode.Conflict.value) throw error
                 }
                 ImageMessageRequest(
+                    membershipVersion = chat.membershipVersion,
                     id = message.id,
                     chatId = message.chatId,
                     timestamp = message.timestamp,
@@ -135,7 +145,13 @@ internal class SendOutgoingMessagesWorker(
                 )
             }
         }
-        val acceptedRecipientIds = chatNetworkManager.sendMessage(request)
+        val acceptedRecipientIds = try {
+            chatNetworkManager.sendMessage(request)
+        } catch (error: NetworkError) {
+            if (error.statusCode != HttpStatusCode.Forbidden.value) throw error
+            chatDataHelper.discardUnsent(message.authorId, setOf(message.chatId))
+            return
+        }
         withContext(NonCancellable) {
             chatStorage.markMessageSent(
                 id = message.id,

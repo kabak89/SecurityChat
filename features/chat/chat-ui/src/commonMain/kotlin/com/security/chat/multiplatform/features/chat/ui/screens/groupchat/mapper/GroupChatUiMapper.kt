@@ -17,6 +17,7 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.byUnicodePattern
 import kotlinx.datetime.toLocalDateTime
 import securitychat.common.localization.generated.resources.chat_online_members_template
+import securitychat.common.localization.generated.resources.group_chat_read_only
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -115,12 +116,19 @@ internal fun Message.toUi(): MessageUM {
 }
 
 internal fun ChatInfo.toUi(): ChatInfoUM {
+    if (isReadOnly) {
+        return ChatInfoUM(
+            text = resPrintableText(StringRes.group_chat_read_only),
+            isReadOnly = true,
+        )
+    }
     return ChatInfoUM(
         text = resPrintableText(
             StringRes.chat_online_members_template,
             this.onlineCount,
             this.totalMembersCount,
         ),
+        isReadOnly = false,
     )
 }
 

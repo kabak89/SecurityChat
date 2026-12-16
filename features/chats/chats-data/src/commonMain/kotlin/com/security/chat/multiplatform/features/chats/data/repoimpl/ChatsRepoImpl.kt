@@ -1,13 +1,11 @@
 package com.security.chat.multiplatform.features.chats.data.repoimpl
 
+import com.security.chat.multiplatform.common.core.error.AppError
 import com.security.chat.multiplatform.common.core.network.ConnectivityObserver
-import com.security.chat.multiplatform.common.core.network.NetworkManager
-import com.security.chat.multiplatform.common.core.network.NetworkManagerFactory
-import com.security.chat.multiplatform.common.core.network.entity.NetworkConfig
+import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
-import com.security.chat.multiplatform.features.chats.data.entity.UserChatsResponse
+import com.security.chat.multiplatform.features.chats.data.common.ChatsDataHelper
 import com.security.chat.multiplatform.features.chats.data.mapper.toDomain
-import com.security.chat.multiplatform.features.chats.data.mapper.toSM
 import com.security.chat.multiplatform.features.chats.data.storage.ChatsStorage
 import com.security.chat.multiplatform.features.chats.data.storage.entity.ChatSM
 import com.security.chat.multiplatform.features.chats.domain.entity.Chat
@@ -15,7 +13,6 @@ import com.security.chat.multiplatform.features.chats.domain.entity.ChatMember
 import com.security.chat.multiplatform.features.chats.domain.repo.ChatsRepo
 import com.security.chat.multiplatform.features.user.data.storage.UserStorage
 import com.security.chat.multiplatform.features.users.data.network.UsersNetworkManager
-import com.security.chat.multiplatform.features.users.data.network.entity.UserNM
 import com.security.chat.multiplatform.features.users.data.storage.UsersStorage
 import com.security.chat.multiplatform.features.users.data.storage.entity.UserSM
 import kotlinx.coroutines.flow.Flow
@@ -26,84 +23,39 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 
 internal class ChatsRepoImpl(
-    private val networkManagerFactory: NetworkManagerFactory,
     private val userStorage: UserStorage,
     private val chatsStorage: ChatsStorage,
+    private val chatsDataHelper: ChatsDataHelper,
     private val chatStorage: ChatStorage,
     private val usersStorage: UsersStorage,
     private val usersNetworkManager: UsersNetworkManager,
     private val connectivityObserver: ConnectivityObserver,
-    private val networkConfig: NetworkConfig,
 ) : ChatsRepo {
-
-    private val networkManager: NetworkManager by lazy {
-        networkManagerFactory.build(
-            baseUrl = "${networkConfig.host}:${networkConfig.port}",
-            needAuthorization = true,
-        )
-    }
 
     override fun getChatsListFlow(): Flow<List<Chat>> {
         return chatsStorage.getChatsFlow()
             .flatMapLatest { chatList ->
                 if (chatList.isEmpty()) return@flatMapLatest kotlinx.coroutines.flow.flowOf(emptyList())
 
-                val userFlows = chatList
-                    .flatMap { chat ->
+                val userIds = chatList.flatMap { chat ->
+                    when (chat) {
+                        is ChatSM.GroupChat -> chat.members + chat.authorId
+                    }
+                }.distinct()
+                combine(userIds.map(usersStorage::getUserFlow)) { users ->
+                    val cached = users.filterNotNull().associateBy { it.id }
+                    val members = userIds.associateWith { id ->
+                        val username = cached[id]?.name ?: fetchUsername(id)
+                        ChatMember(id = id, username = username)
+                    }
+                    chatList.map { chat ->
                         when (chat) {
-                            is ChatSM.GroupChat -> {
-                                val members = chat.members + chat.authorId
-                                members.map { memberId ->
-                                    usersStorage.getUserFlow(memberId)
-                                }
-                            }
+                            is ChatSM.GroupChat -> chat.toDomain(
+                                members = chat.members.map(members::getValue),
+                                author = members.getValue(chat.authorId),
+                            )
                         }
                     }
-
-                combine(userFlows) { users ->
-                    chatList
-                        .map { chatSM ->
-                            when (chatSM) {
-                                is ChatSM.GroupChat -> {
-                                    val members = chatSM.members
-                                        .map { userId ->
-                                            users.find { it?.id == userId } ?: run {
-                                                val userNM = getAndSaveUser(userId)
-                                                UserSM(
-                                                    id = userNM.userId,
-                                                    publicKey = userNM.publicKey,
-                                                    name = userNM.name,
-                                                )
-                                            }
-                                        }
-                                        .map { it ->
-                                            ChatMember(
-                                                id = it.id,
-                                                username = it.name,
-                                            )
-                                        }
-
-                                    val author = chatSM.authorId.let { authorId ->
-                                        users.find { it?.id == authorId } ?: run {
-                                            val userNM = getAndSaveUser(authorId)
-                                            UserSM(
-                                                id = userNM.userId,
-                                                publicKey = userNM.publicKey,
-                                                name = userNM.name,
-                                            )
-                                        }
-                                    }
-
-                                    chatSM.toDomain(
-                                        members = members,
-                                        author = ChatMember(
-                                            id = chatSM.authorId,
-                                            username = author.name,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
                 }
             }
             .combine(chatStorage.observeLastMessageTimestamps()) { chats, lastMessageTimestamps ->
@@ -122,52 +74,7 @@ internal class ChatsRepoImpl(
     }
 
     override suspend fun fetchChatsList() {
-        val response: UserChatsResponse = networkManager.runGet(
-            relativePath = "/chats",
-        )
-
-        val groupChats = response.groupChats
-            .map { chatResponse ->
-                val members = chatResponse.participantIds
-                    .map { memberId ->
-                        usersStorage.getUser(memberId) ?: run {
-                            val user = getAndSaveUser(memberId)
-                            UserSM(
-                                id = user.userId,
-                                publicKey = user.publicKey,
-                                name = user.name,
-                            )
-                        }
-                    }
-                    .map {
-                        ChatMember(
-                            id = it.id,
-                            username = it.name,
-                        )
-                    }
-
-                val userForAuthor = usersStorage.getUser(chatResponse.authorId) ?: run {
-                    val user = getAndSaveUser(chatResponse.authorId)
-                    UserSM(
-                        id = user.userId,
-                        publicKey = user.publicKey,
-                        name = user.name,
-                    )
-                }
-
-                val author = ChatMember(
-                    id = chatResponse.authorId,
-                    username = userForAuthor.name,
-                )
-
-                chatResponse.toDomain(
-                    members = members,
-                    author = author,
-                )
-            }
-            .map { it.toSM() }
-
-        chatsStorage.saveChats(chats = groupChats)
+        chatsDataHelper.refreshChats()
     }
 
     override fun isConnectedToInternetFlow(): Flow<Boolean> {
@@ -185,15 +92,16 @@ internal class ChatsRepoImpl(
         }
     }
 
-    private suspend fun getAndSaveUser(id: String): UserNM {
-        val user = usersNetworkManager.getUser(id)
-        usersStorage.saveUser(
-            user = UserSM(
-                id = user.userId,
-                publicKey = user.publicKey,
-                name = user.name,
-            ),
-        )
-        return user
+    private suspend fun fetchUsername(id: String): String {
+        return try {
+            val user = usersNetworkManager.getUser(id)
+            usersStorage.saveUser(
+                UserSM(id = user.userId, publicKey = user.publicKey, name = user.name),
+            )
+            user.name
+        } catch (error: AppError) {
+            Log.e(error, "Could not resolve a chat member name")
+            id
+        }
     }
 }

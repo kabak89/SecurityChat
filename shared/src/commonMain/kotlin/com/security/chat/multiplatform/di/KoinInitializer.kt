@@ -6,6 +6,7 @@ import com.security.chat.multiplatform.common.core.threading.DispatcherProviderI
 import com.security.chat.multiplatform.common.crash.report.initCrashReporting
 import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessageScheduler
+import com.security.chat.multiplatform.features.chats.data.common.ChatsDataHelper
 import com.security.chat.multiplatform.features.mesh.data.MeshMessageService
 import com.security.chat.multiplatform.features.user.data.storage.UserStorage
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -58,6 +59,7 @@ internal fun startMeshMessages() {
 
 internal fun startOutgoingMessages() {
     val koin = KoinPlatform.getKoin()
+    koin.get<ChatsDataHelper>().syncMemberships().launchIn(koin.get(named(SCOPE_ID_APP)))
     val scheduler = koin.get<OutgoingMessageScheduler>()
     val userStorage = koin.get<UserStorage>()
     val connectivity = koin.get<ConnectivityObserver>()

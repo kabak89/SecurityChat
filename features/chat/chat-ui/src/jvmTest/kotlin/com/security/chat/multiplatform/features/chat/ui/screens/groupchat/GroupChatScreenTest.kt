@@ -37,4 +37,11 @@ class GroupChatScreenTest : ScreenshotTestBase() {
             GroupChatPanePreview()
         }
     }
+
+    @Test
+    fun `removed member sees saved history without actions`() {
+        runScreenshotTest(screenshotName = "GroupChatReadOnlyPreview") {
+            GroupChatReadOnlyPreview()
+        }
+    }
 }

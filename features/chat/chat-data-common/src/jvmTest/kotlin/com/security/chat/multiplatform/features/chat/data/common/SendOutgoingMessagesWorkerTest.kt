@@ -1,11 +1,13 @@
 package com.security.chat.multiplatform.features.chat.data.common
 
 import com.security.chat.multiplatform.common.core.error.NetworkError
+import com.security.chat.multiplatform.features.chat.data.network.ChatNetworkManager
 import com.security.chat.multiplatform.features.chat.data.network.entity.network.BaseMessageRequest
 import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageRecipientSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
+import com.security.chat.multiplatform.features.chats.data.storage.entity.ChatSM
 import com.security.chat.multiplatform.features.users.data.storage.entity.UserSM
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -103,13 +105,61 @@ class SendOutgoingMessagesWorkerTest {
         assertEquals(listOf(other.id), markedSent)
     }
 
+    @Test
+    fun `outbox discards read only chats and excludes removed recipients`() {
+        runTest {
+            val pending = listOf("closed", "forbidden", "active").map { id ->
+                message(id, id).copy(
+                    recipients = listOf("peer", "former").map {
+                        MessageRecipientSM(
+                            userId = it,
+                            status = Status.Created,
+                        )
+                    },
+                )
+            }
+            val storage = stub<ChatStorage> { name, args ->
+                when (name) {
+                    "migrateMessageStatuses", "markMessageSent" -> Unit
+                    "getUnsentMessages" -> pending
+                    "isMessageDeletionPending" -> false
+                    "getMessage" -> pending.single { it.id == args[1] }
+                    else -> error(name)
+                }
+            }
+            val sent = mutableListOf<BaseMessageRequest>()
+            val discarded = mutableListOf<String>()
+            val worker = worker(storage = storage, onDiscard = { discarded += it }) {
+                if (it.chatId == "forbidden") throw NetworkError(statusCode = 403)
+                sent += it
+            }
+            worker.run(mapOf(OUTGOING_MESSAGES_USER_ID to "me"))
+            assertEquals(listOf("closed", "forbidden"), discarded)
+            assertEquals("active", sent.single().chatId)
+            assertEquals(3L, sent.single().membershipVersion)
+            assertEquals(listOf("peer"), sent.single().recipients.map { it.recipientId })
+        }
+    }
+
     private fun worker(
         storage: ChatStorage,
         sendDeleteMutex: Mutex = Mutex(),
-        sendMessage: (BaseMessageRequest) -> Unit,
+        onDiscard: (String) -> Unit = { error("Unexpected removal") },
+        onSend: (BaseMessageRequest) -> Unit,
     ): SendOutgoingMessagesWorker {
+        val unused = stub<ChatNetworkManager> { name, _ -> error("Unexpected network call: $name") }
         return SendOutgoingMessagesWorker(
             chatStorage = storage,
+            chatsStorage = stub { name, args ->
+                check(name == "getChat")
+                ChatSM.GroupChat(
+                    id = args[0] as String,
+                    authorId = "me",
+                    members = listOf("peer"),
+                    isReadOnly = args[0] == "closed",
+                    membershipVersion = 3L,
+                )
+            },
             userStorage = stub { name, _ ->
                 check(name == "getUserId")
                 "me"
@@ -119,13 +169,19 @@ class SendOutgoingMessagesWorkerTest {
                 UserSM(id = "peer", publicKey = "public", name = "Peer")
             },
             usersNetworkManager = stub { name, _ -> error("Unexpected users network call: $name") },
-            chatNetworkManager = stub { name, args ->
-                check(name == "sendMessage")
-                sendMessage(args[0] as BaseMessageRequest)
-                null
+            chatNetworkManager = object : ChatNetworkManager by unused {
+                override suspend fun sendMessage(message: BaseMessageRequest): List<String>? {
+                    onSend(message)
+                    return null
+                }
             },
-            chatDataHelper = stub { name, _ ->
+            chatDataHelper = stub { name, args ->
                 when (name) {
+                    "discardUnsent" -> {
+                        assertEquals("me", args[0])
+                        onDiscard((args[1] as Set<*>).single() as String)
+                    }
+
                     "getOneTimeEncryptionKey", "encryptKey", "encryptText" -> "encrypted"
                     else -> error("Unexpected encryption call: $name")
                 }
@@ -143,6 +199,7 @@ class SendOutgoingMessagesWorkerTest {
             id = id,
             chatId = chatId,
             recipients = listOf(MessageRecipientSM(userId = "peer", status = Status.Created)),
+            replyToMessageId = null,
             authorId = "me",
             timestamp = 1,
             text = "text",

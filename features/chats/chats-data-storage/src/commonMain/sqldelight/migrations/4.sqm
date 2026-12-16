@@ -1,0 +1,1 @@
+ALTER TABLE GroupChatTable ADD COLUMN membershipVersion INTEGER NOT NULL DEFAULT 0;

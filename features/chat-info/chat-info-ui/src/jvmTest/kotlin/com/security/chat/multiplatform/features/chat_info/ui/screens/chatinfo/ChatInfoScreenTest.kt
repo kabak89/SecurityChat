@@ -18,4 +18,25 @@ class ChatInfoScreenTest : ScreenshotTestBase() {
             ChatInfoScreenPreviewLoading()
         }
     }
+
+    @Test
+    fun `members cannot remove participants`() {
+        runScreenshotTest(screenshotName = "ChatInfoMemberPreview") {
+            ChatInfoMemberPreview()
+        }
+    }
+
+    @Test
+    fun `confirm removing a participant`() {
+        runScreenshotTest(screenshotName = "ChatInfoConfirmationPreview") {
+            ChatInfoConfirmationPreview()
+        }
+    }
+
+    @Test
+    fun `removing a participant`() {
+        runScreenshotTest(screenshotName = "ChatInfoRemovingPreview") {
+            ChatInfoRemovingPreview()
+        }
+    }
 }

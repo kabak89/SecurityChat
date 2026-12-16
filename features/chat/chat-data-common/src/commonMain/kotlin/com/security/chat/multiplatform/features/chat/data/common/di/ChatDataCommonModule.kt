@@ -13,6 +13,7 @@ import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessage
 import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessageSchedulerImpl
 import com.security.chat.multiplatform.features.chat.data.common.SendOutgoingMessagesWorker
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
@@ -25,26 +26,17 @@ public val chatDataCommonModule: Module =
         single<ChatEventsPublisher> {
             ChatEventsPublisherImpl(
                 chatStorage = get(),
+                chatsStorage = get(),
                 chatNetworkManager = get(),
                 userStorage = get(),
                 coroutineScope = get(named(SCOPE_ID_APP)),
             )
         }
         singleOf(::OutgoingMessageSchedulerImpl) bind OutgoingMessageScheduler::class
+        factoryOf(::SendOutgoingMessagesWorker)
         backgroundWorker(
             id = OUTGOING_MESSAGES_WORK_ID,
             worker = SendOutgoingMessagesWorker::class,
-            create = {
-                SendOutgoingMessagesWorker(
-                    chatStorage = get(),
-                    userStorage = get(),
-                    usersStorage = get(),
-                    usersNetworkManager = get(),
-                    chatNetworkManager = get(),
-                    chatDataHelper = get(),
-                    fileManager = get(),
-                    scheduler = get(),
-                )
-            },
+            create = { get() },
         )
     }

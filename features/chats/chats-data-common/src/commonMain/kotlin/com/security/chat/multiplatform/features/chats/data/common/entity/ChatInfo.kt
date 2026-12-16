@@ -4,4 +4,6 @@ public data class ChatInfo(
     val id: String,
     val authorId: String,
     val participantIds: List<String>,
+    val isReadOnly: Boolean,
+    val membershipVersion: Long,
 )

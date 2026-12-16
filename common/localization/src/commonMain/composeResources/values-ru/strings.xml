@@ -49,6 +49,7 @@
 
     <string name="chat_list_title">Чаты</string>
     <string name="chat_list_title_not_connected">Нет соединения</string>
+    <string name="chat_list_read_only">Только чтение</string>
 
     <string name="error_server_internal_error_title">Внутренняя ошибка сервера</string>
     <string name="error_server_internal_error_description">Сервер столкнулся с непредвиденной ситуацией, препятствующей выполнению запроса</string>
@@ -122,6 +123,8 @@
     <string name="create_chat_create_group_chat_button">Создать</string>
 
     <string name="group_chat_reply">Ответить</string>
+    <string name="group_chat_read_only">Только чтение</string>
+    <string name="group_chat_removed">Вы больше не участник этого чата</string>
     <string name="group_chat_cancel_reply">Отменить ответ</string>
     <string name="group_chat_delete_message">Удалить сообщение</string>
     <string name="group_chat_delete_confirmation_title">Удалить сообщение?</string>
@@ -134,6 +137,14 @@
 
     <string name="chat_info_title">Информация о чате</string>
     <string name="chat_info_add_members">Добавить участников</string>
+    <string name="chat_info_author">Создатель</string>
+    <string name="chat_info_remove">Удалить</string>
+    <string name="chat_info_remove_action">Удалить %1$s из чата</string>
+    <string name="chat_info_remove_title">Удалить %1$s из чата?</string>
+    <string name="chat_info_remove_confirmation">Сохранённая переписка останется доступна. Отправлять и получать новые сообщения участник не сможет.</string>
+    <string name="chat_info_remove_error">Не удалось удалить участника</string>
+    <string name="chat_info_remove_forbidden">Только создатель чата может удалять других участников.</string>
+    <string name="chat_info_removed">Вы больше не участник этого чата</string>
 
     <string name="add_member_title">Добавить участников</string>
     <string name="add_member_textfield_placeholder">Имя пользователя</string>

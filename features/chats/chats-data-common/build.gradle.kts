@@ -12,6 +12,9 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.kotlinx.coroutines.core)
 
+            implementation(projects.common.log)
+            implementation(projects.common.error)
+            implementation(projects.features.user.userDataStorage)
             implementation(projects.features.chats.chatsDataNetwork)
             implementation(projects.features.chats.chatsDataStorage)
         }

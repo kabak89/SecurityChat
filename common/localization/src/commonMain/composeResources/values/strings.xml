@@ -49,6 +49,7 @@
 
     <string name="chat_list_title">Chats</string>
     <string name="chat_list_title_not_connected">Offline</string>
+    <string name="chat_list_read_only">Read only</string>
 
     <string name="error_server_internal_error_title">Internal server error</string>
     <string name="error_server_internal_error_description">Server encountered an unexpected condition preventing it from fulfilling a request</string>
@@ -122,6 +123,8 @@
     <string name="create_chat_create_group_chat_button">Create</string>
 
     <string name="group_chat_reply">Reply</string>
+    <string name="group_chat_read_only">Read only</string>
+    <string name="group_chat_removed">You are no longer a member of this chat</string>
     <string name="group_chat_cancel_reply">Cancel reply</string>
     <string name="group_chat_delete_message">Delete message</string>
     <string name="group_chat_delete_confirmation_title">Delete message?</string>
@@ -134,6 +137,14 @@
 
     <string name="chat_info_title">Chat info</string>
     <string name="chat_info_add_members">Add members</string>
+    <string name="chat_info_author">Creator</string>
+    <string name="chat_info_remove">Remove</string>
+    <string name="chat_info_remove_action">Remove %1$s from chat</string>
+    <string name="chat_info_remove_title">Remove %1$s from the chat?</string>
+    <string name="chat_info_remove_confirmation">They can still view saved messages, but cannot send or receive new ones.</string>
+    <string name="chat_info_remove_error">Could not remove member</string>
+    <string name="chat_info_remove_forbidden">Only the creator can remove other members.</string>
+    <string name="chat_info_removed">You are no longer a member of this chat</string>
 
     <string name="add_member_title">Add members</string>
     <string name="add_member_textfield_placeholder">Username</string>

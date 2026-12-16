@@ -26,6 +26,7 @@ public class LocalChatNotifications internal constructor(
         if (!pushStorage.isNotificationForChatMustBeShown(chatId)) return
         val user = userStorage.getUserId() ?: return
         val chat = chats.getChatInfo(chatId) ?: return
+        if (chat.isReadOnly) return
         val title = (listOf(chat.authorId) + chat.participantIds)
             .distinct().filterNot { it == user }.mapNotNull { users.getUser(it)?.name }
             .joinToString(", ").ifBlank { getString(StringRes.push_channel_name_new_message) }

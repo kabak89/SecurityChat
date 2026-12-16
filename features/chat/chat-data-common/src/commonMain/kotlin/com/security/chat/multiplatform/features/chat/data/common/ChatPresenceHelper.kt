@@ -44,8 +44,10 @@ internal class ChatPresenceHelperImpl(
                 if (chat == null) return@map emptyList()
                 val userId = requireNotNull(userStorage.getUserId())
                 when (chat) {
-                    is ChatSM.GroupChat ->
+                    is ChatSM.GroupChat -> {
+                        if (chat.isReadOnly) return@map emptyList()
                         (chat.members + chat.authorId).distinct().filter { it != userId }
+                    }
                 }
             }
             .distinctUntilChanged()

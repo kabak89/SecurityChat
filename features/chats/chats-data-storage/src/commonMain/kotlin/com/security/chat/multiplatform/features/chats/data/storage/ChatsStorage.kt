@@ -15,12 +15,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 public interface ChatsStorage {
-    public suspend fun saveChats(chats: List<ChatSM>)
+    public suspend fun saveChats(chats: List<ChatSM>, removedChatIds: Set<String>)
     public suspend fun getChat(id: String): ChatSM.GroupChat?
     public fun getChatFlow(id: String): Flow<ChatSM?>
     public fun getChatsFlow(): Flow<List<ChatSM>>
     public suspend fun clearAll()
     public suspend fun saveChat(chat: ChatSM)
+    public suspend fun getActiveMembershipVersions(): Map<String, Long>
 }
 
 internal class ChatsStorageImpl(
@@ -36,35 +37,33 @@ internal class ChatsStorageImpl(
                     driver = driverFactory.createDriver(
                         databaseName = "personal_chats.db",
                         sqlSchema = ChatsDb.Schema,
-                        version = 3,
+                        version = 5,
                     ),
                 )
             },
         )
 
-    override suspend fun saveChats(chats: List<ChatSM>) {
+    override suspend fun saveChats(chats: List<ChatSM>, removedChatIds: Set<String>) {
         withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.transaction {
-                db.personalChatTableQueries.removeAll()
-                db.groupChatTableQueries.removeAll()
-
-                chats
-                    .filterIsInstance<ChatSM.GroupChat>()
-                    .forEach { chat ->
-                        val table = chat.toTable()
-                        db.groupChatTableQueries.insert(table)
-
-                        chat.members
-                            .forEach { userId ->
-                                val groupChatMemberTables = GroupChatMemberTable(
-                                    groupChatId = chat.id,
-                                    userId = userId,
-                                )
-
-                                db.groupChatMemberTableQueries.insert(groupChatMemberTables)
-                            }
+                val archived = db.groupChatTableQueries.getAll().executeAsList()
+                    .filter { it.id in removedChatIds }
+                    .map { chat ->
+                        ChatSM.GroupChat(
+                            id = chat.id,
+                            authorId = chat.authorId,
+                            members = db.groupChatMemberTableQueries.getUserIdsByGroupChatId(chat.id)
+                                .executeAsList(),
+                            isReadOnly = true,
+                            membershipVersion = chat.membershipVersion,
+                        )
                     }
+                db.personalChatTableQueries.removeAll()
+                db.groupChatMemberTableQueries.removeAll()
+                db.groupChatTableQueries.removeAll()
+                archived.forEach { db.insertChat(it) }
+                chats.forEach { db.insertChat(it) }
             }
         }
     }
@@ -82,6 +81,8 @@ internal class ChatsStorageImpl(
                 id = groupChatTable.id,
                 members = members,
                 authorId = groupChatTable.authorId,
+                isReadOnly = groupChatTable.isReadOnly != 0L,
+                membershipVersion = groupChatTable.membershipVersion,
             )
         }
     }
@@ -103,6 +104,8 @@ internal class ChatsStorageImpl(
                                     ChatSM.GroupChat(
                                         id = groupChatTable.id,
                                         authorId = groupChatTable.authorId,
+                                        isReadOnly = groupChatTable.isReadOnly != 0L,
+                                        membershipVersion = groupChatTable.membershipVersion,
                                         members = membersQuery.executeAsList(),
                                     )
                                 }
@@ -125,22 +128,8 @@ internal class ChatsStorageImpl(
             val db = dbCreator.getDb()
 
             db.transaction {
-                when (chat) {
-                    is ChatSM.GroupChat -> {
-                        val table = chat.toTable()
-                        db.groupChatTableQueries.insert(table)
-
-                        chat.members
-                            .forEach { userId ->
-                                val groupChatMemberTables = GroupChatMemberTable(
-                                    groupChatId = chat.id,
-                                    userId = userId,
-                                )
-
-                                db.groupChatMemberTableQueries.insert(groupChatMemberTables)
-                            }
-                    }
-                }
+                db.groupChatMemberTableQueries.deleteByGroupChatId(chat.id)
+                db.insertChat(chat)
             }
         }
     }
@@ -164,6 +153,8 @@ internal class ChatsStorageImpl(
                                             ChatSM.GroupChat(
                                                 id = groupChatTable.id,
                                                 authorId = groupChatTable.authorId,
+                                                isReadOnly = groupChatTable.isReadOnly != 0L,
+                                                membershipVersion = groupChatTable.membershipVersion,
                                                 members = membersQuery.executeAsList(),
                                             )
                                         }
@@ -173,5 +164,29 @@ internal class ChatsStorageImpl(
                     }
                     .flowOn(dispatcherProvider.IO)
             }
+    }
+
+    override suspend fun getActiveMembershipVersions(): Map<String, Long> {
+        return withContext(dispatcherProvider.IO) {
+            dbCreator.getDb().groupChatTableQueries.getAll().executeAsList()
+                .filter { it.isReadOnly == 0L }
+                .associate { it.id to it.membershipVersion }
+        }
+    }
+
+    private suspend fun ChatsDb.insertChat(chat: ChatSM) {
+        when (chat) {
+            is ChatSM.GroupChat -> {
+                groupChatTableQueries.insert(chat.toTable())
+                chat.members.forEach { userId ->
+                    groupChatMemberTableQueries.insert(
+                        GroupChatMemberTable(
+                            groupChatId = chat.id,
+                            userId = userId,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }

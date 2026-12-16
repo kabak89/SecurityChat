@@ -47,4 +47,5 @@ public interface ChatRepo {
     public fun getChatInfoFlow(chatId: String): Flow<ChatInfo?>
 
     public suspend fun deleteMessage(chatId: String, messageId: String)
+    public fun readOnlyFlow(chatId: String): Flow<Boolean>
 }

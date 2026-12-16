@@ -274,10 +274,10 @@ internal class ChatNetworkManagerImpl(
             relativePath = "/messages",
             request = request,
         )
+        if (response.contentType()?.match(ContentType.Application.Json) == true) {
+            return response.body<SendMessageResponse>().acceptedRecipientIds
+        }
         if (message.replyToMessageId != null) {
-            if (response.contentType()?.match(ContentType.Application.Json) == true) {
-                return response.body<SendMessageResponse>().acceptedRecipientIds
-            }
             /** Older servers confirm with plain text. Keep the recipients sent by this client. */
             return message.recipients.map { it.recipientId }
         }

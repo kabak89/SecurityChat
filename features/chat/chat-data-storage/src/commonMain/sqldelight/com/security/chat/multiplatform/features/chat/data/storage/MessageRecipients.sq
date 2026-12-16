@@ -97,3 +97,16 @@ DELETE FROM MessageRecipients;
 
 removeById:
 DELETE FROM MessageRecipients WHERE messageId = :messageId;
+
+getUndeliveredForChats:
+SELECT m.id, m.chatId
+FROM MessageTable m
+WHERE m.authorId = :userId AND m.chatId IN :chatIds
+  AND EXISTS (SELECT 1 FROM MessageRecipients r WHERE r.messageId = m.id AND r.status = 'Created')
+  AND NOT EXISTS (SELECT 1 FROM MessageRecipients r WHERE r.messageId = m.id AND r.status != 'Created');
+
+removeUnsentRecipients:
+DELETE FROM MessageRecipients
+WHERE status = 'Created' AND messageId IN (
+  SELECT id FROM MessageTable WHERE authorId = :userId AND chatId IN :chatIds
+);

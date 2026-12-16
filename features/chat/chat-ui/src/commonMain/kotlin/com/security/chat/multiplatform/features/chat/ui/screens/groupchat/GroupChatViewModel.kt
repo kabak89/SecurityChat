@@ -163,7 +163,17 @@ internal class GroupChatViewModel(
             .filterNotNull()
             .onEach { chatInfo ->
                 val chatInfoUM = chatInfo.toUi()
-                updateState { it.copy(chatInfo = chatInfoUM) }
+                updateState {
+                    if (chatInfoUM.isReadOnly) {
+                        it.copy(
+                            chatInfo = chatInfoUM,
+                            messageMenuId = null,
+                            alertDialogDescriptor = null,
+                        )
+                    } else {
+                        it.copy(chatInfo = chatInfoUM)
+                    }
+                }
             }
             .flowOn(dispatcherProvider.Default)
             .launchIn(viewModelScope)
@@ -196,21 +206,25 @@ internal class GroupChatViewModel(
     }
 
     fun onMessageEdited(newText: String) {
+        if (currentViewState.chatInfo.isReadOnly) return
         groupChatModel.setCurrentMessageText(text = newText)
     }
 
     fun onImagePicked(photo: PickedImage) {
+        if (currentViewState.chatInfo.isReadOnly) return
         analytics.logEvent("chat_image_sent")
         groupChatModel.sendImage.startOnSubscribe(photo)
     }
 
     fun onSendMessageClicked() {
+        if (currentViewState.chatInfo.isReadOnly) return
         analytics.logEvent("chat_message_sent")
         //TODO startOnSubscribe()
         groupChatModel.sendMessage.start()
     }
 
     fun onSyncClicked() {
+        if (currentViewState.chatInfo.isReadOnly) return
         groupChatModel.syncMessages.startOnSubscribe()
     }
 
@@ -246,6 +260,7 @@ internal class GroupChatViewModel(
     }
 
     fun onMessageClicked(message: MessageUM) {
+        if (currentViewState.chatInfo.isReadOnly) return
         if (message is MessageUM.Outgoing && currentViewState.deletingMessageId != null) return
         updateState { it.copy(messageMenuId = message.id) }
     }
@@ -255,6 +270,7 @@ internal class GroupChatViewModel(
     }
 
     fun onDeleteMessageClicked() {
+        if (currentViewState.chatInfo.isReadOnly) return
         val messageId = currentViewState.messageMenuId ?: return
         if (currentViewState.deletingMessageId != null) return
         updateState {
@@ -271,6 +287,7 @@ internal class GroupChatViewModel(
     }
 
     fun onReplyClicked(message: MessageUM) {
+        if (currentViewState.chatInfo.isReadOnly) return
         updateState { it.copy(messageMenuId = null) }
         groupChatModel.setReplyQuote(message.toReplyQuote())
     }
@@ -284,6 +301,7 @@ internal class GroupChatViewModel(
     }
 
     private fun confirmMessageDeletion(messageId: String) {
+        if (currentViewState.chatInfo.isReadOnly) return
         if (currentViewState.deletingMessageId != null) return
         updateState { it.copy(alertDialogDescriptor = null, deletingMessageId = messageId) }
         groupChatModel.deleteMessage.startOnSubscribe(messageId)

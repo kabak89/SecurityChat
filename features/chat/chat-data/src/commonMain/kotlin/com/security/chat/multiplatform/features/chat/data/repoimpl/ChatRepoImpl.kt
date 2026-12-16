@@ -74,6 +74,7 @@ internal class ChatRepoImpl(
         replyToMessageId: String?,
     ) {
         val chat = checkNotNull(chatsStorage.getChat(chatId))
+        check(!chat.isReadOnly)
         val userId = checkNotNull(userStorage.getUserId())
         val recipients = (chat.members + chat.authorId).distinct()
 
@@ -92,7 +93,7 @@ internal class ChatRepoImpl(
             },
         )
 
-        outgoingMessageScheduler.saveAndSchedule(messageSm)
+        outgoingMessageScheduler.saveAndSchedule(messageSm, chat.membershipVersion)
     }
 
     override suspend fun saveImageMessage(
@@ -104,6 +105,8 @@ internal class ChatRepoImpl(
         val timestamp = timeProvider.now().toEpochMilliseconds()
         val messageId = Uuid.random().toString()
 
+        val chat = checkNotNull(chatsStorage.getChat(chatId))
+        check(!chat.isReadOnly)
         val messageSm = MessageSM.Image(
             id = messageId,
             chatId = chatId,
@@ -118,7 +121,7 @@ internal class ChatRepoImpl(
             isDownloaded = true,
         )
 
-        outgoingMessageScheduler.saveAndSchedule(messageSm)
+        outgoingMessageScheduler.saveAndSchedule(messageSm, chat.membershipVersion)
     }
 
     override suspend fun markMessagesReadUpTo(chatId: String, messageId: String) {
@@ -337,6 +340,7 @@ internal class ChatRepoImpl(
         )
 
         val chat = checkNotNull(chatsStorage.getChat(chatId))
+        check(!chat.isReadOnly)
         val recipients = (chat.members + chat.authorId).distinct()
 
         return ImageMessageDescriptor(
@@ -354,6 +358,7 @@ internal class ChatRepoImpl(
             chatInfo ?: return@combine null
 
             ChatInfo(
+                isReadOnly = chatInfo.isReadOnly,
                 totalMembersCount = chatInfo.participantIds.size + 1,
                 onlineCount = onlineParticipantIds.size + 1,
             )
@@ -380,6 +385,10 @@ internal class ChatRepoImpl(
                 )
             }
         }
+    }
+
+    override fun readOnlyFlow(chatId: String): Flow<Boolean> {
+        return chatsDataHelper.getChatInfoFlow(chatId).map { it?.isReadOnly == true }
     }
 
     private suspend fun fetchMessageAuthor(authorId: String): MessageAuthor {

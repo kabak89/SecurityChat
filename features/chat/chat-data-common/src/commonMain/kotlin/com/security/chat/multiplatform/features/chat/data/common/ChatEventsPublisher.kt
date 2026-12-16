@@ -5,6 +5,7 @@ import com.github.michaelbull.result.onErr
 import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.features.chat.data.network.ChatNetworkManager
 import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
+import com.security.chat.multiplatform.features.chats.data.storage.ChatsStorage
 import com.security.chat.multiplatform.features.user.data.storage.UserStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +35,7 @@ public interface ChatEventsPublisher {
 
 internal class ChatEventsPublisherImpl(
     private val chatStorage: ChatStorage,
+    private val chatsStorage: ChatsStorage,
     private val chatNetworkManager: ChatNetworkManager,
     private val userStorage: UserStorage,
     private val coroutineScope: CoroutineScope,
@@ -113,13 +115,15 @@ internal class ChatEventsPublisherImpl(
             for (event in events) {
                 if (userStorage.getUserId() != userId) return@runSuspendCatching
                 runSuspendCatching {
-                    chatNetworkManager.publishMessageReceivedEvent(
-                        eventId = event.id,
-                        messageId = event.messageId,
-                        chatId = event.chatId,
-                        recipientUserId = event.recipientUserId,
-                        receivedByUserId = event.receivedByUserId,
-                    )
+                    if (canPublish(event.chatId, event.recipientUserId)) {
+                        chatNetworkManager.publishMessageReceivedEvent(
+                            eventId = event.id,
+                            messageId = event.messageId,
+                            chatId = event.chatId,
+                            recipientUserId = event.recipientUserId,
+                            receivedByUserId = event.receivedByUserId,
+                        )
+                    }
                     chatStorage.markReceivedEventPublished(
                         id = event.id,
                         receivedByUserId = userId,
@@ -134,13 +138,15 @@ internal class ChatEventsPublisherImpl(
             for (event in readEvents) {
                 if (userStorage.getUserId() != userId) return@runSuspendCatching
                 runSuspendCatching {
-                    chatNetworkManager.publishMessageReadEvent(
-                        eventId = event.id,
-                        messageId = event.messageId,
-                        chatId = event.chatId,
-                        recipientUserId = event.recipientUserId,
-                        readByUserId = event.readByUserId,
-                    )
+                    if (canPublish(event.chatId, event.recipientUserId)) {
+                        chatNetworkManager.publishMessageReadEvent(
+                            eventId = event.id,
+                            messageId = event.messageId,
+                            chatId = event.chatId,
+                            recipientUserId = event.recipientUserId,
+                            readByUserId = event.readByUserId,
+                        )
+                    }
                     chatStorage.markReadEventPublished(id = event.id, readByUserId = userId)
                 }
                     .onErr { error ->
@@ -154,6 +160,11 @@ internal class ChatEventsPublisherImpl(
                 succeeded = false
             }
         return succeeded
+    }
+
+    private suspend fun canPublish(chatId: String, recipientId: String): Boolean {
+        val chat = chatsStorage.getChat(chatId) ?: return true
+        return chat.isActiveMember(recipientId)
     }
 }
 

@@ -1,6 +1,8 @@
 CREATE TABLE GroupChatTable (
   id TEXT PRIMARY KEY NOT NULL,
-  authorId TEXT NOT NULL
+  authorId TEXT NOT NULL,
+  isReadOnly INTEGER NOT NULL DEFAULT 0,
+  membershipVersion INTEGER NOT NULL DEFAULT 0
 );
 
 insert:
