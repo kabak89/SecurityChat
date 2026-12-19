@@ -22,6 +22,19 @@ uses **Koin**.
 
 Module list is defined in [settings.gradle.kts](settings.gradle.kts).
 
+## Code navigation
+
+- Run `ast-index` from this repository's root. Each worktree has its own index.
+- In a macOS sandbox that blocks the default cache, prefix every `ast-index` command with
+  `AST_INDEX_CACHE_DIR="${TMPDIR%/}/ast-index"` to use the private temporary directory.
+- Run `ast-index update` before the first lookup in a task and after source edits, pulls,
+  rebases or branch switches. If the index is missing, run `ast-index rebuild` first.
+- Start structural searches with `ast-index symbol <name>` or `ast-index refs <name>`
+  (e.g. `ast-index refs BaseComponentImpl`). Use `ast-index outline <path>` to locate relevant
+  sections of large files. Verify matches in the source before editing.
+- Use `rg` for string literals, resource IDs and Gradle configuration. Fall back to `rg` when
+  `ast-index` is unavailable or results are incomplete.
+
 ## Feature architecture
 
 Each feature is split into layered modules with the Gradle path
