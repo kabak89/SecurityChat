@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -38,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -99,8 +103,12 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -512,6 +520,7 @@ private fun MessagesComponent(
     onReplyClicked: (MessageUM) -> Unit,
     onQuoteClicked: (String) -> Unit,
 ) {
+    val messageAnimations = rememberMessageAnimations(messages)
     LazyColumn(
         modifier = modifier,
         state = lazyListState,
@@ -545,7 +554,9 @@ private fun MessagesComponent(
                 }
 
                 MessageActionsComponent(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(messageAnimations[message.id] ?: Modifier),
                     expanded = messageMenuId == message.id,
                     enabled = deletingMessageId == null || message is MessageUM.Incoming,
                     onClicked = { onMessageClicked(message) },
@@ -777,4 +788,34 @@ private fun GroupChatPreview(
             onFullscreenImageDismissed = {},
         )
     }
+}
+
+@Composable
+private fun rememberMessageAnimations(messages: LazyPagingItems<MessageUM>): Map<String, Modifier> {
+    val animations = remember(messages) { mutableStateMapOf<String, Modifier>() }
+    LaunchedEffect(messages) {
+        var newestId = messages.itemSnapshotList.items.firstOrNull()?.id
+        snapshotFlow {
+            messages.itemSnapshotList.items.takeIf {
+                messages.loadState.prepend.endOfPaginationReached
+            }
+        }
+            .filterNotNull()
+            .onEach { items ->
+                val added = newestId?.let { id -> items.indexOfFirst { it.id == id } } ?: items.size
+                newestId = items.firstOrNull()?.id
+                if (added <= 0) return@onEach
+
+                val ids = items.take(added).map { it.id }
+                val opacity = Animatable(0f)
+                val fade = Modifier.graphicsLayer { alpha = opacity.value }
+                ids.forEach { animations[it] = fade }
+                this@LaunchedEffect.launch {
+                    opacity.animateTo(1f, tween(durationMillis = 300))
+                    ids.forEach { animations.remove(it) }
+                }
+            }
+            .launchIn(this)
+    }
+    return animations
 }
