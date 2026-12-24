@@ -1,0 +1,36 @@
+CREATE TABLE FailedComments (
+  messageId TEXT PRIMARY KEY NOT NULL,
+  chatId TEXT NOT NULL,
+  authorId TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  text TEXT NOT NULL
+);
+
+rememberUnsent:
+INSERT OR IGNORE INTO FailedComments(messageId, chatId, authorId, timestamp, text)
+SELECT m.id, m.chatId, m.authorId, m.timestamp, t.text
+FROM MessageTable m
+JOIN TextMessageTable t ON t.id = m.id
+WHERE m.chatId = :chatId AND m.sourceMessageId IS NOT NULL
+  AND ((m.id = :messageId AND m.authorId = :deletedByUserId)
+    OR (m.sourceMessageId = :messageId AND m.sourceAuthorId = :deletedByUserId))
+  AND EXISTS (
+    SELECT 1 FROM MessageRecipients r
+    WHERE r.messageId = m.id AND r.status = 'Created'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM MessageRecipients r
+    WHERE r.messageId = m.id AND r.status IN ('ReceivedByReceiver', 'Read')
+  );
+
+oldest:
+SELECT messageId, text FROM FailedComments
+WHERE chatId = :chatId AND authorId = :authorId
+ORDER BY timestamp, messageId
+LIMIT 1;
+
+dismiss:
+DELETE FROM FailedComments WHERE messageId = :messageId AND authorId = :authorId;
+
+removeAll:
+DELETE FROM FailedComments;

@@ -2,9 +2,7 @@ package com.security.chat.multiplatform.features.chat.ui.screens.groupchat
 
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
-import androidx.paging.filter
-import androidx.paging.map
+import com.mobilebytelabs.kmptoolkit.clipboard.copyToClipboard
 import com.security.chat.multiplatform.common.analytics.Analytics
 import com.security.chat.multiplatform.common.core.domain.asLceState
 import com.security.chat.multiplatform.common.core.domain.startOnSubscribe
@@ -12,16 +10,21 @@ import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.core.threading.DispatcherProviderInterface
 import com.security.chat.multiplatform.common.core.ui.BaseViewModel
 import com.security.chat.multiplatform.common.core.ui.entity.UiLceState
+import com.security.chat.multiplatform.common.core.ui.entity.rawPrintableText
 import com.security.chat.multiplatform.common.core.ui.entity.resPrintableText
 import com.security.chat.multiplatform.common.core.ui.mappers.toUiLceState
 import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogContent
 import com.security.chat.multiplatform.common.ui.kit.components.alertdialog.AlertDialogDescriptor
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
+import com.security.chat.multiplatform.features.chat.domain.entity.FailedComment
 import com.security.chat.multiplatform.features.chat.domain.entity.PickedImage
+import com.security.chat.multiplatform.features.chat.ui.screens.common.MessageFeedPresenter
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.mapper.toUi
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.ChatInfoUM
+import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.CommentSummaryUM
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.FullscreenImageUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.groupChatErrorMapper
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.isNotImageError
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.messageDeletionErrorMapper
@@ -29,19 +32,21 @@ import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.mapper.toUi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import securitychat.common.localization.generated.resources.common_cancel
 import securitychat.common.localization.generated.resources.common_close
+import securitychat.common.localization.generated.resources.group_chat_comment_not_sent
+import securitychat.common.localization.generated.resources.group_chat_copy_comment
 import securitychat.common.localization.generated.resources.group_chat_delete_confirm
 import securitychat.common.localization.generated.resources.group_chat_delete_confirmation_description
 import securitychat.common.localization.generated.resources.group_chat_delete_confirmation_title
+import securitychat.common.localization.generated.resources.group_chat_delete_with_comments
 
 internal class GroupChatViewModel(
     private val groupChatModel: GroupChatModel,
@@ -49,24 +54,39 @@ internal class GroupChatViewModel(
     private val dispatcherProvider: DispatcherProviderInterface,
 ) : BaseViewModel<GroupChatState, GroupChatEvent>() {
 
-    private val newestVisibleMessageId: MutableStateFlow<String?> = MutableStateFlow(null)
+    private val messageJump = MutableStateFlow<MessageJump?>(null)
+    private val feed = MessageFeedPresenter(
+        model = groupChatModel,
+        scope = viewModelScope,
+        analytics = analytics,
+        initialMessageIds = messageJump.map { it?.messageId },
+    )
 
-    private val messageJump: MutableStateFlow<MessageJump?> = MutableStateFlow(null)
-
-    internal val messages: Flow<PagingData<MessageUM>> =
-        messageJump
-            .flatMapLatest { groupChatModel.getMessagesPager(initialMessageId = it?.messageId) }
-            .map { pagingData ->
-                pagingData
-                    .map { it.toUi() }
-                    .filter { it !is MessageUM.Nothing }
-            }
-            .cachedIn(viewModelScope)
+    val messages: Flow<PagingData<MessageUM>> = feed.messages
 
     override fun onPostStart() {
         super.onPostStart()
 
-        groupChatModel.getCurrentMessageFlow()
+        groupChatModel.failedComment()
+            .collectWhenViewActive()
+            .onEach { failed ->
+                updateState { it.copy(failedCommentDialog = failed?.let(::failedCommentDialog)) }
+            }
+            .launchIn(viewModelScope)
+
+        groupChatModel.commentSummaries()
+            .onEach { summaries ->
+                val comments = summaries.mapValues { (_, value) ->
+                    CommentSummaryUM(
+                        value.count,
+                        value.hasUnread,
+                    )
+                }
+                updateState { it.copy(comments = comments) }
+            }
+            .launchIn(viewModelScope)
+
+        feed.draftText
             .onEach { currentMessage ->
                 updateState { it.copy(message = currentMessage) }
             }
@@ -76,21 +96,13 @@ internal class GroupChatViewModel(
             .onEach { quote -> updateState { it.copy(replyQuote = quote?.toUi()) } }
             .launchIn(viewModelScope)
 
-        groupChatModel.syncMessages.jobFlow.asLceState().map { it.toUiLceState() }
+        feed.syncState
             .onEach { syncState ->
                 updateState { it.copy(syncState = syncState) }
             }
             .launchIn(viewModelScope)
 
-        viewActivable.activeFlow
-            .flatMapLatest { active ->
-                if (active) newestVisibleMessageId else emptyFlow()
-            }
-            .filterNotNull()
-            .onEach { messageId ->
-                groupChatModel.markMessagesReadUpTo.start(messageId).join()
-            }
-            .launchIn(viewModelScope)
+        feed.observeVisibleMessages(viewActivable.activeFlow)
 
         groupChatModel.sendImage.jobFlow.asLceState()
             .map { it.toUiLceState(::groupChatErrorMapper) }
@@ -191,8 +203,10 @@ internal class GroupChatViewModel(
 
     override fun createInitialState(): GroupChatState {
         return GroupChatState(
+            comments = emptyMap(),
             message = "",
             syncState = UiLceState.NotStarted,
+            failedCommentDialog = null,
             alertDialogDescriptor = null,
             fullscreenImage = null,
             chatInfo = ChatInfoUM.empty(),
@@ -202,12 +216,12 @@ internal class GroupChatViewModel(
     }
 
     fun onNewestVisibleMessageChanged(messageId: String?) {
-        newestVisibleMessageId.value = messageId
+        feed.onNewestVisibleMessageChanged(messageId)
     }
 
     fun onMessageEdited(newText: String) {
         if (currentViewState.chatInfo.isReadOnly) return
-        groupChatModel.setCurrentMessageText(text = newText)
+        feed.onMessageEdited(newText)
     }
 
     fun onImagePicked(photo: PickedImage) {
@@ -218,9 +232,7 @@ internal class GroupChatViewModel(
 
     fun onSendMessageClicked() {
         if (currentViewState.chatInfo.isReadOnly) return
-        analytics.logEvent("chat_message_sent")
-        //TODO startOnSubscribe()
-        groupChatModel.sendMessage.start()
+        feed.sendMessage()
     }
 
     fun onSyncClicked() {
@@ -277,7 +289,7 @@ internal class GroupChatViewModel(
             it.copy(
                 messageMenuId = null,
                 alertDialogDescriptor = AlertDialogDescriptor(
-                    content = deleteMessageDialogContent(),
+                    content = deleteMessageDialogContent(hasComments = messageId in currentViewState.comments),
                     positiveAction = { confirmMessageDeletion(messageId) },
                     negativeAction = ::dismissMessageDialog,
                     dismissAction = ::dismissMessageDialog,
@@ -311,13 +323,45 @@ internal class GroupChatViewModel(
         updateState { it.copy(alertDialogDescriptor = null) }
     }
 
+    private fun failedCommentDialog(comment: FailedComment): AlertDialogDescriptor {
+        val dismiss: () -> Unit = {
+            viewModelScope.launch { groupChatModel.dismissFailedComment(comment.messageId) }
+        }
+        return AlertDialogDescriptor(
+            content = failedCommentDialogContent(comment.text),
+            positiveAction = {
+                copyToClipboard(comment.text)
+                dismiss()
+            },
+            negativeAction = dismiss,
+            dismissAction = dismiss,
+        )
+    }
+
     private class MessageJump(val messageId: String)
 }
 
-internal fun deleteMessageDialogContent(): AlertDialogContent =
-    AlertDialogContent(
+internal fun deleteMessageDialogContent(hasComments: Boolean = false): AlertDialogContent {
+    return AlertDialogContent(
         title = resPrintableText(StringRes.group_chat_delete_confirmation_title),
-        message = resPrintableText(StringRes.group_chat_delete_confirmation_description),
+        message = resPrintableText(
+            if (hasComments) {
+                StringRes.group_chat_delete_with_comments
+            } else {
+                StringRes.group_chat_delete_confirmation_description
+            },
+        ),
         positiveButtonText = resPrintableText(StringRes.group_chat_delete_confirm),
         negativeButtonText = resPrintableText(StringRes.common_cancel),
     )
+}
+
+internal fun failedCommentDialogContent(text: String): AlertDialogContent {
+    val preview = text.lineSequence().first().take(100)
+    return AlertDialogContent(
+        title = resPrintableText(StringRes.group_chat_comment_not_sent),
+        message = rawPrintableText(if (preview.length < text.length) "$preview…" else preview),
+        positiveButtonText = resPrintableText(StringRes.group_chat_copy_comment),
+        negativeButtonText = resPrintableText(StringRes.common_close),
+    )
+}

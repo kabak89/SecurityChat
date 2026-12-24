@@ -32,8 +32,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageQuoteUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.ImageComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.MessageQuoteComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageQuoteUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 
 @Composable
 internal fun IncomingImageMessageComponent(

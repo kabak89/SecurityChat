@@ -11,4 +11,6 @@ internal data class JoinedMessageRow(
     val key: String?,
     val isDownloaded: Boolean?,
     val replyToMessageId: String?,
+    val sourceMessageId: String?,
+    val sourceAuthorId: String?,
 )

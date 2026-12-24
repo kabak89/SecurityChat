@@ -49,7 +49,7 @@ internal class SendOutgoingMessagesWorker(
             Log.e(error, "Could not read outgoing messages")
             return
         }
-        for (pending in messages) {
+        for (pending in messages.sortedBy { it.sourceMessageId != null }) {
             runSuspendCatching {
                 scheduler.sendDeleteMutex.withLock {
                     if (userStorage.getUserId() != userId) return
@@ -68,6 +68,7 @@ internal class SendOutgoingMessagesWorker(
                     ) {
                         return@withLock
                     }
+                    if (!chatStorage.canSendComment(message)) return@withLock
                     send(message)
                 }
             }.onErr { error ->
@@ -120,6 +121,8 @@ internal class SendOutgoingMessagesWorker(
                 id = message.id,
                 chatId = message.chatId,
                 timestamp = message.timestamp,
+                sourceMessageId = message.sourceMessageId,
+                sourceAuthorId = message.sourceAuthorId,
                 replyToMessageId = message.replyToMessageId,
                 recipients = recipients,
                 message = chatDataHelper.encryptText(text = message.text, key = key),
@@ -148,6 +151,14 @@ internal class SendOutgoingMessagesWorker(
         val acceptedRecipientIds = try {
             chatNetworkManager.sendMessage(request)
         } catch (error: NetworkError) {
+            if (message.sourceMessageId != null && error.statusCode == HttpStatusCode.Gone.value) {
+                chatDataHelper.deleteMessage(
+                    chatId = message.chatId,
+                    messageId = message.id,
+                    deletedByUserId = message.authorId,
+                )
+                return
+            }
             if (error.statusCode != HttpStatusCode.Forbidden.value) throw error
             chatDataHelper.discardUnsent(message.authorId, setOf(message.chatId))
             return

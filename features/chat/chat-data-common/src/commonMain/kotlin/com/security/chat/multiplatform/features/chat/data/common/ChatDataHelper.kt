@@ -38,12 +38,13 @@ public interface ChatDataHelper {
     /** TODO: Remove this method once the legacy message status migration is no longer needed. */
     public suspend fun migrateMessageStatuses()
     public suspend fun restoreOutgoingMessageRecipients(chatId: String)
-    public suspend fun fetchAndSaveMessages(chatId: String)
+    public suspend fun fetchAndSaveMessages(chatId: String, sourceMessageId: String? = null)
 
     /** Saves the push payload and returns all unread incoming message previews for the chat. */
     public suspend fun processPushPayload(
         serializedMessages: String,
         chatId: String,
+        sourceMessageId: String? = null,
     ): List<String>
 
     public suspend fun processNewMessage(
@@ -91,7 +92,13 @@ public interface ChatDataHelper {
     public suspend fun deleteImageFiles(fileId: String)
 }
 
+public fun interface ThreadCleanup {
+    public suspend fun remove(chatId: String, sourceMessageId: String)
+}
+
 internal class ChatDataHelperImpl(
+    private val threadCleanup: ThreadCleanup,
+    private val notifier: IncomingMessageNotifier,
     private val userStorage: UserStorage,
     private val chatNetworkManager: ChatNetworkManager,
     private val chatStorage: ChatStorage,
@@ -119,21 +126,29 @@ internal class ChatDataHelperImpl(
         )
     }
 
-    override suspend fun fetchAndSaveMessages(chatId: String) {
-        val messages = chatNetworkManager.getMessages(chatId = chatId)
+    override suspend fun fetchAndSaveMessages(chatId: String, sourceMessageId: String?) {
+        val messages = chatNetworkManager.getMessages(chatId, sourceMessageId)
         saveAndConfirmReceivingOfMessages(messages = messages, chatId = chatId)
+        if (sourceMessageId != null) fetchMissingSource(chatId, sourceMessageId)
     }
 
     override suspend fun processPushPayload(
         serializedMessages: String,
         chatId: String,
+        sourceMessageId: String?,
     ): List<String> {
         migrateMessageStatuses()
         val messages = chatNetworkManager.processNewMessages(serializedMessages)
-        val saved = saveAndConfirmReceivingOfMessages(messages = messages, chatId = chatId)
+        val saved = saveAndConfirmReceivingOfMessages(
+            messages = messages,
+            chatId = chatId,
+            fromPush = true,
+        )
         val userId = checkNotNull(userStorage.getUserId())
-        if (saved.none { it.authorId != userId }) return emptyList()
+        if (sourceMessageId != null) fetchMissingSource(chatId, sourceMessageId)
+        if (saved.none { it.authorId != userId && it.sourceMessageId == sourceMessageId }) return emptyList()
         val unreadMessages = chatStorage.getUnreadMessages(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             userId = userId,
         )
@@ -302,12 +317,16 @@ internal class ChatDataHelperImpl(
     ) {
         /** Finish cache cleanup if the subscription is cancelled after the database commit. */
         withContext(NonCancellable) {
+            val original = chatStorage.getMessage(chatId, messageId)
             val fileId = chatStorage.deleteMessage(
                 chatId = chatId,
                 messageId = messageId,
                 deletedByUserId = deletedByUserId,
-            ) ?: return@withContext
-            deleteImageFiles(fileId)
+            )
+            if (original != null && original.sourceMessageId == null && original.authorId == deletedByUserId) {
+                threadCleanup.remove(chatId, messageId)
+            }
+            if (fileId != null) deleteImageFiles(fileId)
         }
     }
 
@@ -332,6 +351,7 @@ internal class ChatDataHelperImpl(
     private suspend fun saveAndConfirmReceivingOfMessages(
         messages: List<ChatMessageNM>,
         chatId: String,
+        fromPush: Boolean = false,
     ): List<MessageSM> {
         if (messages.isEmpty() || chatsStorage.getChat(chatId)?.isReadOnly == true) return emptyList()
 
@@ -366,8 +386,13 @@ internal class ChatDataHelperImpl(
             )
         }
 
-        val newMessages =
-            chatStorage.saveSyncedMessages(messages = messagesToStore, userId = userId)
+        /** A socket acknowledgement can remove the server's push payload. Notify before acknowledging. */
+        val newMessages = withContext(NonCancellable) {
+            val inserted =
+                chatStorage.saveSyncedMessages(messages = messagesToStore, userId = userId)
+            if (!fromPush) notifier.notifyInserted(inserted, userId)
+            inserted
+        }
         for (message in messagesToStore.filterIsInstance<MessageSM.Image>()) {
             if (chatStorage.isMessageDeleted(
                     chatId = chatId,
@@ -515,6 +540,12 @@ internal class ChatDataHelperImpl(
                 Log.e(error, message)
                 null
             }
+    }
+
+    private suspend fun fetchMissingSource(chatId: String, sourceMessageId: String) {
+        if (chatStorage.getMessage(chatId, sourceMessageId) != null) return
+        val source = chatNetworkManager.getPendingSource(chatId, sourceMessageId) ?: return
+        saveAndConfirmReceivingOfMessages(messages = listOf(source), chatId = chatId)
     }
 
     private class DownloadLock {

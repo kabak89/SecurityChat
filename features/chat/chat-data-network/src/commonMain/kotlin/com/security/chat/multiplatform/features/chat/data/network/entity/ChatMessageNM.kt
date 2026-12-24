@@ -7,6 +7,8 @@ public sealed interface ChatMessageNM {
     public val authorId: String
     public val timestamp: Long
     public val replyToMessageId: String?
+    public val sourceMessageId: String? get() = null
+    public val sourceAuthorId: String? get() = null
 
     public data class Text(
         override val id: String,
@@ -14,6 +16,8 @@ public sealed interface ChatMessageNM {
         override val authorId: String,
         override val timestamp: Long,
         val text: String,
+        override val sourceMessageId: String?,
+        override val sourceAuthorId: String?,
         override val replyToMessageId: String? = null,
     ) : ChatMessageNM
 

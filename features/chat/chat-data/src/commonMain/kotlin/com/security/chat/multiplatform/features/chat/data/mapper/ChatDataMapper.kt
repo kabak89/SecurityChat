@@ -38,6 +38,7 @@ internal fun MessageSM.toDomain(
     val quote = quotedMessage?.toQuote(imagesDirectoryPath)
     return when (this) {
         is MessageSM.Text -> Message.Text(
+            sourceMessageId = sourceMessageId,
             id = id,
             author = author,
             timestamp = timestamp,

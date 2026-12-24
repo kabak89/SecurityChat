@@ -329,6 +329,8 @@ class MessageDeletionTest {
         status: Status = Status.ReceivedByReceiver,
     ): MessageSM.Text =
         MessageSM.Text(
+            sourceMessageId = null,
+            sourceAuthorId = null,
             id = id,
             chatId = chatId,
             text = "text",

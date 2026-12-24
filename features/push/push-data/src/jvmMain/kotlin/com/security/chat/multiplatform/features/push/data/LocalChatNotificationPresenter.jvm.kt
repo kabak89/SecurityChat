@@ -21,7 +21,7 @@ internal actual class LocalChatNotificationPresenter {
         TrayIcon(image, "SecurityChat").apply { isImageAutoSize = true }
     }
 
-    actual suspend fun show(chatId: String, info: NotificationInfo) {
+    actual suspend fun show(chatId: String, info: NotificationInfo, sourceMessageId: String?) {
         if (!SystemTray.isSupported()) return
         EventQueue.invokeLater {
             val tray = SystemTray.getSystemTray()

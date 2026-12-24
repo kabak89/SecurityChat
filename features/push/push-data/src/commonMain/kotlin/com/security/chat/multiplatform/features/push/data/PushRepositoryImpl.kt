@@ -62,6 +62,7 @@ public class PushRepositoryImpl(
     override suspend fun processNewMessages(
         serializedMessages: String,
         chatId: String,
+        sourceMessageId: String?,
     ): NotificationInfo {
         if (chatsDataHelper.getChatInfo(chatId)?.isReadOnly == true) {
             chatsDataHelper.refreshChats()
@@ -70,6 +71,7 @@ public class PushRepositoryImpl(
             }
         }
         val messagesTexts = chatDataHelper.processPushPayload(
+            sourceMessageId = sourceMessageId,
             serializedMessages = serializedMessages,
             chatId = chatId,
         )
@@ -150,6 +152,7 @@ public class PushRepositoryImpl(
         networkManager.runPost<RegisterDeviceTokenRequest, Unit>(
             relativePath = "/devices/token",
             request = RegisterDeviceTokenRequest(
+                supportsComments = true,
                 userId = userId,
                 token = token,
                 platform = deviceInfoManager.getPlatform().platformName,

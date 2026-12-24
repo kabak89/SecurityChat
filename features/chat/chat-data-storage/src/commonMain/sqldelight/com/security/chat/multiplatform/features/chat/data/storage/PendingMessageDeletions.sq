@@ -8,7 +8,7 @@ CREATE TABLE PendingMessageDeletions (
 enqueue:
 INSERT OR IGNORE INTO PendingMessageDeletions (chatId, messageId, authorId)
 SELECT chatId, id, authorId FROM MessageTable
-WHERE chatId = :chatId AND id = :messageId AND authorId = :authorId;
+WHERE chatId = :chatId AND id = :messageId AND authorId = :authorId AND sourceMessageId IS NULL;
 
 isPending:
 SELECT count(*) FROM PendingMessageDeletions

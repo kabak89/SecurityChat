@@ -9,4 +9,5 @@ internal data class RegisterDeviceTokenRequest(
     @SerialName("token") val token: String,
     @SerialName("platform") val platform: String,
     @SerialName("deviceId") val deviceId: String,
+    val supportsComments: Boolean,
 )

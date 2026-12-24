@@ -12,8 +12,11 @@ import kotlin.uuid.Uuid
 internal sealed interface MeshFrame {
     @Serializable
     @SerialName("mesh.hello.v1")
-    data class Hello(val deviceId: String, val supportsPacketAcknowledgements: Boolean = false) :
-        MeshFrame
+    data class Hello(
+        val deviceId: String,
+        val supportsPacketAcknowledgements: Boolean = false,
+        val supportsComments: Boolean?,
+    ) : MeshFrame
 
     @Serializable
     @SerialName("mesh.message.v1")
@@ -50,6 +53,9 @@ internal data class MeshMessagePayload(
                     .distinct().size == message.recipients.size &&
                 message.recipients.all { isUuid(it.recipientId) && it.key.isNotBlank() } &&
                 message.message.isNotBlank() &&
+                (message.sourceMessageId == null ||
+                        (isUuid(checkNotNull(message.sourceMessageId)) && message.sourceMessageId != message.id &&
+                                message.sourceAuthorId?.let(::isUuid) == true && message.replyToMessageId == null)) &&
                 (message.replyToMessageId == null ||
                         (isUuid(checkNotNull(message.replyToMessageId)) && message.replyToMessageId != message.id))
     }

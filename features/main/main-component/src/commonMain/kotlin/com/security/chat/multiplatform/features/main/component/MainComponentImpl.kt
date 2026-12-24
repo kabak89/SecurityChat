@@ -67,7 +67,10 @@ public class MainComponentImpl(
             serializers = Unit.serializer() to Params.serializer(),
             initialPanels = {
                 val chat = params as? MainComponent.Params.GroupChat
-                Panels(main = Unit, details = chat?.let { Params.GroupChatParams(it.chatId) })
+                Panels(
+                    main = Unit,
+                    details = chat?.let { Params.GroupChatParams(it.chatId, it.sourceMessageId) },
+                )
             },
             handleBackButton = true,
             mainFactory = { _, context ->
@@ -104,15 +107,27 @@ public class MainComponentImpl(
         panelNavigation.dismissDetails()
     }
 
-    override fun openGroupChat(chatId: String) {
+    override fun openGroupChat(chatId: String, sourceMessageId: String?) {
         val chat = (stack?.active?.instance as? Chat)?.component
         val screen = chat?.childStack?.value?.active?.instance
-        if (screen is ChatComponent.Child.GroupChat && screen.component.chatId == chatId) return
+        if (screen is ChatComponent.Child.GroupChat && screen.component.chatId == chatId) {
+            if (sourceMessageId != null) screen.component.onCommentsClicked(sourceMessageId)
+            return
+        }
+        if (screen is ChatComponent.Child.Comments && screen.component.chatId == chatId) {
+            if (sourceMessageId == screen.component.sourceMessageId) return
+            if (sourceMessageId == null) {
+                chat.onBackClicked()
+            } else {
+                chat.openComments(sourceMessageId)
+            }
+            return
+        }
         if (screen is ChatComponent.Child.Call && chat.params.value != chatId) {
             chat.onBackClicked()
         }
 
-        val target = Params.GroupChatParams(chatId)
+        val target = Params.GroupChatParams(chatId, sourceMessageId)
         if (stack == null) {
             panelNavigation.activateDetails(target)
         } else {
@@ -127,7 +142,7 @@ public class MainComponentImpl(
     private fun onChatSelected(chatId: String) {
         val text = pendingSharedText
         pendingSharedText = null
-        val target = Params.GroupChatParams(chatId)
+        val target = Params.GroupChatParams(chatId, null)
         if (text != null) sharedTextByEntry[target.entryId] = text
         if (stack == null) {
             panelNavigation.activateDetails(target)
@@ -208,9 +223,10 @@ public class MainComponentImpl(
                                     ),
                                 )
                             },
-                            params = ChatComponent.Params.GroupChatId(
+                            params = ChatComponent.Params(
                                 value = params.chatId,
                                 initialText = sharedTextByEntry.remove(params.entryId),
+                                initialSourceMessageId = params.sourceMessageId,
                             ),
                         ),
                     )
@@ -272,6 +288,7 @@ public class MainComponentImpl(
         @Serializable
         data class GroupChatParams(
             val chatId: String,
+            val sourceMessageId: String?,
             val entryId: String = Uuid.random().toString(),
         ) : Params
 

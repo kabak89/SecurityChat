@@ -124,11 +124,14 @@ The Koin scope hierarchy follows the Decompose component tree.
   circular dependencies and domain logic leakage. If they need to return data that corresponds to
   domain entities, they must use their own simple data classes (e.g. `SearchResult`) and let the
   consumer (`RepoImpl`) map them to domain types.
+- **Shared UI code** belongs in the feature's `ui.screens.common` package (`screens/common/`)
+  when multiple screens in that feature use it. Use subpackages such as `component`, `entity`,
+  and `mapper` as needed. Mirror the package structure in tests.
 - **UI state stability:** in `{name}-ui` modules the screen `State` and every class it references
   (nested entities, list element types) must be annotated with `@Immutable`
-  (`androidx.compose.runtime.Immutable`) so Compose can skip recompositions. Such entities live in
-  the screen's `entity` package. Use `@Stable` instead only when the class exposes observable
-  mutable state.
+  (`androidx.compose.runtime.Immutable`) so Compose can skip recompositions. Keep screen-specific
+  entities in the screen's `entity` package and shared entities in `screens.common.entity`.
+  Use `@Stable` instead only when the class exposes observable mutable state.
 - **ViewModel State:** The default state for a screen is defined by overriding `createInitialState`
   in its `ViewModel`.
 - **String resources:** Prefix screen-specific string resource IDs with the screen name in

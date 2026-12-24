@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.features.push.data.storage.PushStorage
+import com.security.chat.multiplatform.features.push.domain.chatNotificationKey
 import com.security.chat.multiplatform.features.push.domain.entity.NotificationInfo
 import com.security.chat.multiplatform.features.push.navigation.api.IntentBuilder
 import org.jetbrains.compose.resources.getString
@@ -24,8 +25,9 @@ internal actual class LocalChatNotificationPresenter(
     private val intentBuilder: IntentBuilder,
     private val pushStorage: PushStorage,
 ) {
-    actual suspend fun show(chatId: String, info: NotificationInfo) {
-        if (!pushStorage.isNotificationForChatMustBeShown(chatId) || info.messages.isEmpty() ||
+    actual suspend fun show(chatId: String, info: NotificationInfo, sourceMessageId: String?) {
+        val key = chatNotificationKey(chatId, sourceMessageId)
+        if (!pushStorage.isNotificationForChatMustBeShown(key) || info.messages.isEmpty() ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(
                         applicationContext,
@@ -41,13 +43,14 @@ internal actual class LocalChatNotificationPresenter(
         val intent = intentBuilder.getOpenGroupChatIntent(
             context = applicationContext,
             chatId = chatId,
+            sourceMessageId = sourceMessageId,
         )
 
         val pendingIntent: PendingIntent = PendingIntent.getActivity(
             /* context = */
             applicationContext,
             /* requestCode = */
-            chatId.hashCode(),
+            key.hashCode(),
             /* intent = */
             intent,
             /* flags = */
@@ -67,7 +70,7 @@ internal actual class LocalChatNotificationPresenter(
         val notificationManagerCompat = NotificationManagerCompat.from(applicationContext)
         notificationManagerCompat.notify(
             /* id = */
-            chatId.hashCode(),
+            key.hashCode(),
             /* notification = */
             builder.build(),
         )

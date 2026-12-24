@@ -112,7 +112,10 @@ public class RootComponentImpl(
         when (link) {
             is RootComponent.DeepLink.OpenGroupChat -> {
                 val activeMain = childStack.value.active.instance as? RootComponent.Child.Main
-                activeMain?.component?.openGroupChat(chatId = link.chatId)
+                activeMain?.component?.openGroupChat(
+                    chatId = link.chatId,
+                    sourceMessageId = link.sourceMessageId,
+                )
             }
 
             is RootComponent.DeepLink.SendText -> {
@@ -158,7 +161,10 @@ public class RootComponentImpl(
 
         val params = when (deeplinkParams) {
             is RootComponent.DeepLink.OpenGroupChat -> {
-                MainComponent.Params.GroupChat(chatId = deeplinkParams.chatId)
+                MainComponent.Params.GroupChat(
+                    chatId = deeplinkParams.chatId,
+                    sourceMessageId = deeplinkParams.sourceMessageId,
+                )
             }
 
             is RootComponent.DeepLink.SendText -> {

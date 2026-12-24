@@ -44,4 +44,14 @@ class GroupChatScreenTest : ScreenshotTestBase() {
             GroupChatReadOnlyPreview()
         }
     }
+
+    @Test
+    fun `chat with comment links`() {
+        runScreenshotTest(screenshotName = "ChatWithCommentsPreview") { ChatWithCommentsPreview() }
+    }
+
+    @Test
+    fun `unsent comment offers to copy the text`() {
+        runScreenshotTest(screenshotName = "FailedCommentPreview") { FailedCommentPreview() }
+    }
 }

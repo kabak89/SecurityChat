@@ -12,4 +12,6 @@ public data class TextMessageRequest(
     @SerialName("recipients") override val recipients: List<RecipientCiphertext>,
     @SerialName("message") val message: String,
     @SerialName("replyToMessageId") override val replyToMessageId: String?,
+    val sourceMessageId: String?,
+    val sourceAuthorId: String?,
 ) : BaseMessageRequest

@@ -46,6 +46,8 @@ private fun TextMessageResponse.toNM(): ChatMessageNM.Text {
         authorId = this.authorId,
         timestamp = this.timestamp,
         replyToMessageId = this.replyToMessageId,
+        sourceMessageId = sourceMessageId,
+        sourceAuthorId = sourceAuthorId,
         text = this.text,
     )
 }

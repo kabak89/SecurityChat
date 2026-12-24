@@ -16,6 +16,8 @@ internal fun MessageSM.toMessageTable(): MessageTable {
         authorId = authorId,
         timestamp = timestamp,
         type = mapTypeToString(message = this),
+        sourceMessageId = sourceMessageId,
+        sourceAuthorId = sourceAuthorId,
         replyToMessageId = replyToMessageId,
     )
 }
@@ -44,6 +46,8 @@ internal fun JoinedMessageRow.toSM(recipients: List<MessageRecipientSM>): Messag
             text = text ?: return logMissingColumn(column = "text"),
             authorId = authorId,
             timestamp = timestamp,
+            sourceMessageId = sourceMessageId,
+            sourceAuthorId = sourceAuthorId,
             replyToMessageId = replyToMessageId,
             recipients = recipients,
         )

@@ -192,6 +192,8 @@ class ChatDeleteEventsTest {
 
     private fun message(authorId: String): MessageSM.Text =
         MessageSM.Text(
+            sourceMessageId = null,
+            sourceAuthorId = null,
             id = "message",
             chatId = "chat",
             recipients = emptyList(),

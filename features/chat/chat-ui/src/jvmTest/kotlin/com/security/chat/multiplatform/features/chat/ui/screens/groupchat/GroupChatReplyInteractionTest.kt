@@ -13,12 +13,11 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.security.chat.multiplatform.common.core.ui.entity.UiLceState
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageQuoteUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.ChatInfoUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageQuoteUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -38,6 +37,7 @@ class GroupChatReplyInteractionTest {
         runSkikoComposeUiTest(size = Size(width = 412f, height = 900f)) {
             val quote = MessageQuoteUM.Text(messageId = "original", text = "Quoted text")
             val answer = MessageUM.Outgoing.Text(
+                sourceMessageId = null,
                 id = "answer",
                 text = "Reply",
                 datetimeText = "12:10",
@@ -51,8 +51,10 @@ class GroupChatReplyInteractionTest {
                     GroupChatContent(
                         modifier = Modifier.fillMaxSize(),
                         state = GroupChatState(
+                            comments = emptyMap(),
                             message = "",
                             syncState = UiLceState.NotStarted,
+                            failedCommentDialog = null,
                             alertDialogDescriptor = null,
                             fullscreenImage = null,
                             chatInfo = ChatInfoUM.empty(),
@@ -61,7 +63,6 @@ class GroupChatReplyInteractionTest {
                             replyQuote = quote.takeIf { fromComposer },
                         ),
                         messages = pages.collectAsLazyPagingItems(),
-                        events = emptyFlow(),
                         onBackClicked = {},
                         onMessageEdited = {},
                         onImagePicked = {},

@@ -8,4 +8,6 @@ internal data class ChatSubscribeMessage(
     @SerialName("chatId") val chatId: String,
     @SerialName("authorId") val authorId: String,
     @SerialName("deviceId") val deviceId: String,
+    val sourceMessageId: String?,
+    val includeComments: Boolean,
 )

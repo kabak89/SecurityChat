@@ -9,6 +9,7 @@ public interface PushRepository {
     public suspend fun processNewMessages(
         serializedMessages: String,
         chatId: String,
+        sourceMessageId: String? = null,
     ): NotificationInfo
 
     public fun setShowNotificationsForChat(chatId: String, show: Boolean)

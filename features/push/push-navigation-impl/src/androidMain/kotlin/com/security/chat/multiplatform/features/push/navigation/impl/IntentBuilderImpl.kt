@@ -11,10 +11,12 @@ internal class IntentBuilderImpl : IntentBuilder {
     override fun getOpenGroupChatIntent(
         context: Context,
         chatId: String,
+        sourceMessageId: String?,
     ): Intent {
         return mainActivityIntent(context).apply {
             action = IntentBuilderContract.ACTION_OPEN_GROUP_CHAT
             putExtra(IntentBuilderContract.EXTRA_CHAT_ID, chatId)
+            putExtra(IntentBuilderContract.EXTRA_SOURCE_MESSAGE_ID, sourceMessageId)
         }
     }
 

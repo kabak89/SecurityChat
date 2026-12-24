@@ -246,11 +246,20 @@ class ChatReadEventsPublisherTest {
                 readAcknowledgement?.await()
             }
 
-            override suspend fun getMessages(chatId: String): List<ChatMessageNM> = error("Unused")
+            override suspend fun getPendingSource(
+                chatId: String,
+                messageId: String,
+            ): ChatMessageNM? = error("Unused")
+
+            override suspend fun getMessages(
+                chatId: String,
+                sourceMessageId: String?,
+            ): List<ChatMessageNM> = error("Unused")
             override suspend fun getNewMessagesFlow(
                 chatId: String,
                 authorId: String,
                 deviceId: String,
+                sourceMessageId: String?,
             ): Flow<ChatMessageNM> =
                 error("Unused")
 
@@ -259,7 +268,10 @@ class ChatReadEventsPublisherTest {
             ): List<ChatMessageNM> =
                 error("Unused")
 
-            override fun getEventsFlow(chatId: String): Flow<ChatEventNM> = error("Unused")
+            override fun getEventsFlow(
+                chatId: String,
+                sourceMessageId: String?,
+            ): Flow<ChatEventNM> = error("Unused")
             override suspend fun acknowledgeEvent(event: ChatEventNM): Unit = error("Unused")
             override suspend fun confirmReceivingMessages(
                 chatId: String,

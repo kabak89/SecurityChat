@@ -15,8 +15,9 @@ internal class MeshRelayApi(
         )
     }
 
-    suspend fun upload(packet: SignedMeshData): SignedMeshData {
-        return networkManager.runPost(relativePath = "/messages/relay", request = packet)
+    suspend fun upload(packet: SignedMeshData, isComment: Boolean): SignedMeshData {
+        val path = if (isComment) "/messages/relay/comment" else "/messages/relay"
+        return networkManager.runPost(relativePath = path, request = packet)
     }
 
     suspend fun getReceiptKey(): String {

@@ -11,8 +11,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -27,6 +29,10 @@ import com.security.chat.multiplatform.fake.MemorySettings
 import com.security.chat.multiplatform.fake.inMemoryDatabaseModule
 import com.security.chat.multiplatform.fake.mockNetworkModule
 import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
+import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
+import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageRecipientSM
+import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
+import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
 import com.security.chat.multiplatform.features.chats.component.api.ChatsComponent
 import com.security.chat.multiplatform.features.chats.data.common.ChatsDataHelper
 import com.security.chat.multiplatform.features.main.component.api.MainComponent
@@ -51,6 +57,8 @@ import securitychat.common.localization.generated.resources.chat_info_remove
 import securitychat.common.localization.generated.resources.chat_info_remove_action
 import securitychat.common.localization.generated.resources.chat_info_title
 import securitychat.common.localization.generated.resources.chat_online_members_template
+import securitychat.common.localization.generated.resources.comments_source_missing
+import securitychat.common.localization.generated.resources.common_close
 import securitychat.common.localization.generated.resources.create_chat_title
 import securitychat.common.localization.generated.resources.group_chat_removed
 import securitychat.common.localization.generated.resources.main_select_chat
@@ -81,7 +89,12 @@ class ChatNavigationUiTest {
             pauseForVideo(1.seconds)
 
             runOnUiThread {
-                root.handleDeepLink(RootComponent.DeepLink.OpenGroupChat(chatId = "second"))
+                root.handleDeepLink(
+                    RootComponent.DeepLink.OpenGroupChat(
+                        chatId = "second",
+                        sourceMessageId = null,
+                    ),
+                )
             }
             assertChatDisplayed(memberCount = 3)
             pauseForVideo(1.seconds)
@@ -153,7 +166,12 @@ class ChatNavigationUiTest {
             onNodeWithText("Bob, Alice, Me").assertDoesNotExist()
             pauseForVideo(600.milliseconds)
             runOnUiThread {
-                root.handleDeepLink(RootComponent.DeepLink.OpenGroupChat(chatId = "first"))
+                root.handleDeepLink(
+                    RootComponent.DeepLink.OpenGroupChat(
+                        chatId = "first",
+                        sourceMessageId = null,
+                    ),
+                )
             }
             assertChatDisplayed(memberCount = 2)
             onNodeWithText("Alice, Me").assertIsSelected()
@@ -303,6 +321,117 @@ class ChatNavigationUiTest {
             assertChatDisplayed(memberCount = 2)
             onNodeWithText(notice).assertDoesNotExist()
             pauseForVideo(1.seconds)
+        }
+    }
+
+    @OptIn(ExperimentalDecomposeApi::class)
+    @Test
+    fun `text comments keep the parent draft and clear only the thread indicator`() {
+        runAppUiTest(testModules = chatModules(), videoName = "message-comments") { root ->
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Alice, Me").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Alice, Me").performSemanticsAction(SemanticsActions.OnClick)
+            assertChatDisplayed(memberCount = 2)
+            val main =
+                assertIs<RootComponent.Child.Main>(root.childStack.value.active.instance).component
+            val details = checkNotNull(main.panels.value.details).instance
+            val chat =
+                assertIs<MainComponent.Child.Chat>(details.childStack.value.active.instance).component
+            val storage = chat.getDiScope().get<ChatStorage>()
+            val appScope = chat.getDiScope().get<CoroutineScope>(named(SCOPE_ID_APP))
+            val original = MessageSM.Text(
+                id = "source",
+                chatId = "first",
+                recipients = listOf(MessageRecipientSM("Me", Status.ReceivedByReceiver)),
+                authorId = "Alice",
+                timestamp = 1,
+                text = "Weekend plans\nShall we go hiking?",
+                sourceMessageId = null,
+                sourceAuthorId = null,
+                replyToMessageId = null,
+            )
+            appScope.launch { storage.saveMessage(original) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag("message_actions_source").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNode(hasSetTextAction()).performTextInput("Main chat draft")
+            onNodeWithTag("message_comments").assertDoesNotExist()
+            onNodeWithTag("message_actions_source").performClick()
+            pauseForVideo(600.milliseconds)
+            onNodeWithTag("message_comment_action").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Weekend plans").fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(600.milliseconds)
+            onNodeWithText("Main chat draft").assertDoesNotExist()
+            onNode(hasSetTextAction()).performTextInput("Saturday works for me")
+            onNodeWithTag("send_text").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Saturday works for me").fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(700.milliseconds)
+            runOnUiThread { chat.onBackClicked() }
+            assertChatDisplayed(memberCount = 2)
+            pauseForVideo(600.milliseconds)
+            onNodeWithText("Main chat draft").assertIsDisplayed()
+            onNodeWithText("Saturday works for me").assertDoesNotExist()
+            onNodeWithTag("message_comments").assertIsDisplayed()
+            onNodeWithTag("message_comments_unread", useUnmergedTree = true).assertDoesNotExist()
+            appScope.launch {
+                storage.saveMessage(
+                    original.copy(
+                        id = "comment",
+                        sourceMessageId = "source",
+                        sourceAuthorId = "Alice",
+                        text = "See you Saturday!",
+                        timestamp = 2,
+                    ),
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag(
+                    "message_comments_unread",
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(700.milliseconds)
+            onNodeWithTag("message_comments").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("See you Saturday!").fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(700.milliseconds)
+            onNodeWithTag("message_actions_comment").assertDoesNotExist()
+            runOnUiThread { chat.onBackClicked() }
+            assertChatDisplayed(memberCount = 2)
+            pauseForVideo(700.milliseconds)
+            onNodeWithTag("message_comments").assertIsDisplayed()
+            onNodeWithTag("message_comments_unread", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Main chat draft").assertIsDisplayed()
+
+            runOnUiThread { main.openGroupChat(chatId = "first", sourceMessageId = "source") }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("See you Saturday!").fetchSemanticsNodes().isNotEmpty()
+            }
+            pauseForVideo(500.milliseconds)
+            appScope.launch {
+                storage.deleteMessage(
+                    chatId = original.chatId,
+                    messageId = original.id,
+                    deletedByUserId = original.authorId,
+                )
+            }
+            val unavailable = getString(StringRes.comments_source_missing)
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(unavailable).fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithTag("send_text").assertDoesNotExist()
+            pauseForVideo(700.milliseconds)
+            onNodeWithText(getString(StringRes.common_close)).performClick()
+            assertChatDisplayed(memberCount = 2)
+            pauseForVideo(500.milliseconds)
+            onNodeWithTag("message_comments").assertDoesNotExist()
+            onNodeWithText("Main chat draft").assertIsDisplayed()
         }
     }
 

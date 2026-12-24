@@ -122,6 +122,15 @@
     <string name="create_chat_type_group">Group</string>
     <string name="create_chat_create_group_chat_button">Create</string>
 
+    <string name="group_chat_comment">Comment</string>
+    <string name="group_chat_unread_comments">Unread comments</string>
+    <string name="group_chat_delete_with_comments">The message and all its comments will be deleted for everyone.</string>
+    <string name="group_chat_comment_not_sent">Comment not sent. Original message unavailable.</string>
+    <string name="group_chat_copy_comment">Copy text</string>
+    <plurals name="group_chat_comment_count">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
     <string name="group_chat_reply">Reply</string>
     <string name="group_chat_read_only">Read only</string>
     <string name="group_chat_removed">You are no longer a member of this chat</string>
@@ -134,6 +143,11 @@
     <string name="group_chat_delete_error_description">Try deleting the message again.</string>
     <string name="group_chat_error_not_image_title">Can't send the message</string>
     <string name="group_chat_error_not_image_description">You can only send images</string>
+
+    <string name="comments_title">Comments</string>
+    <string name="comments_hint">Comment</string>
+    <string name="comments_photo">Photo</string>
+    <string name="comments_source_missing">The original message is no longer available.</string>
 
     <string name="chat_info_title">Chat info</string>
     <string name="chat_info_add_members">Add members</string>

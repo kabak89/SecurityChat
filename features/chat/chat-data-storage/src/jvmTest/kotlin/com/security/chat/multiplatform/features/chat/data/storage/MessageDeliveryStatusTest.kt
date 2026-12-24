@@ -257,6 +257,8 @@ class MessageDeliveryStatusTest {
 
     private fun message(status: Status = Status.Sent): MessageSM.Text =
         MessageSM.Text(
+            sourceMessageId = null,
+            sourceAuthorId = null,
             id = "message",
             chatId = "chat",
             recipients = listOf(

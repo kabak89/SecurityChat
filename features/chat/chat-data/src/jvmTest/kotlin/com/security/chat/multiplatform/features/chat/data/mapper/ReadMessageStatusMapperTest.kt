@@ -12,6 +12,8 @@ class ReadMessageStatusMapperTest {
     @Test
     fun `group outgoing message becomes read only after every other recipient reads it`() {
         val message = MessageSM.Text(
+            sourceMessageId = null,
+            sourceAuthorId = null,
             id = "message",
             chatId = "chat",
             recipients = emptyList(),

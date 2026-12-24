@@ -9,6 +9,7 @@ import com.security.chat.multiplatform.common.background.work.BackgroundWorkPrio
 import com.security.chat.multiplatform.common.core.component.SCOPE_ID_APP
 import com.security.chat.multiplatform.common.log.Log
 import com.security.chat.multiplatform.features.push.domain.PushRepository
+import com.security.chat.multiplatform.features.push.domain.chatNotificationKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -39,7 +40,10 @@ public class FcmMessagingService : FirebaseMessagingService(), KoinComponent {
             val legacyForeground = Type.Foreground(getString(R.string.push_message_sync_title))
 
             backgroundWorkManager.enqueueOneShot(
-                key = "push_$chatId",
+                key = "push_" + chatNotificationKey(
+                    chatId,
+                    input[ProcessNewMessageWorker.KEY_SOURCE_ID],
+                ),
                 worker = ProcessNewMessageWorker::class,
                 requiresInternet = false,
                 type = Type.Silent,

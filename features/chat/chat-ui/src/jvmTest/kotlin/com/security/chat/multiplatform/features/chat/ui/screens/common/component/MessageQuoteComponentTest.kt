@@ -1,4 +1,4 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.component
+package com.security.chat.multiplatform.features.chat.ui.screens.common.component
 
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.core.test.util.ScreenshotTestBase

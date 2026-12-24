@@ -9,4 +9,5 @@ public interface GroupChatComponent : BaseComponent, DiScopeHolder {
     public fun onExitClicked()
     public fun onMoreClicked()
     public fun onCallClicked()
+    public fun onCommentsClicked(messageId: String)
 }

@@ -25,3 +25,7 @@ internal class PushModelImpl(
         pushRepository.clearNotificationsForChat(chatId)
     }
 }
+
+public fun chatNotificationKey(chatId: String, sourceMessageId: String?): String {
+    return if (sourceMessageId == null) chatId else "comments:$chatId:$sourceMessageId"
+}

@@ -1,18 +1,18 @@
 package com.security.chat.multiplatform.features.chat.component
 
 import com.arkivanov.decompose.ComponentContext
-import com.arkivanov.essenty.lifecycle.subscribe
 import com.security.chat.multiplatform.common.core.component.BaseComponentImpl
 import com.security.chat.multiplatform.features.chat.component.api.GroupChatComponent
 import com.security.chat.multiplatform.features.chat.data.di.chatDataModule
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
 import com.security.chat.multiplatform.features.chat.domain.di.chatDomainModule
 import com.security.chat.multiplatform.features.chat.ui.di.chatUiModule
-import com.security.chat.multiplatform.features.push.domain.PushModel
+import com.security.chat.multiplatform.features.push.domain.chatNotificationKey
 import org.koin.core.scope.Scope
 
 public class GroupChatComponentImpl(
     override val chatId: String,
+    private val onComments: (String) -> Unit,
     private val initialText: String? = null,
     private val onExit: () -> Unit,
     private val onMore: () -> Unit,
@@ -32,22 +32,11 @@ public class GroupChatComponentImpl(
     ) {
 
     init {
-        val groupChatModel = getDiScope().get<GroupChatModel>()
-        val pushModel = getDiScope().get<PushModel>()
-        lifecycle.subscribe(
-            onCreate = {
-                groupChatModel.start(parentScope = componentCoroutineScope)
-                groupChatModel.setChatId(chatId, initialText)
-            },
-            onResume = {
-                pushModel.setShowNotificationsForChat(chatId = chatId, show = false)
-                pushModel.clearNotificationsForChat(chatId)
-            },
-            onPause = {
-                groupChatModel.flushDraft()
-                pushModel.setShowNotificationsForChat(chatId = chatId, show = true)
-            },
-        )
+        val model = getDiScope().get<GroupChatModel>()
+        bindMessageFeed(model = model, notificationKey = chatNotificationKey(chatId, null)) {
+            model.start(parentScope = componentCoroutineScope)
+            model.setChatId(id = chatId, initialText = initialText)
+        }
     }
 
     override fun onExitClicked() {
@@ -60,6 +49,10 @@ public class GroupChatComponentImpl(
 
     override fun onCallClicked() {
         onCall()
+    }
+
+    override fun onCommentsClicked(messageId: String) {
+        onComments(messageId)
     }
 }
 

@@ -34,8 +34,9 @@ internal class ChatDraftRepoImpl(
 
     private val sessions = MutableStateFlow<Map<Key, Session>>(emptyMap())
 
-    override fun open(chatId: String, owner: CoroutineScope): ChatDraft {
-        val key = Key(userStorage.sessionUserId.value, chatId)
+    override fun open(chatId: String, owner: CoroutineScope, sourceMessageId: String?): ChatDraft {
+        val draftId = if (sourceMessageId == null) chatId else threadKey(chatId, sourceMessageId)
+        val key = Key(userStorage.sessionUserId.value, draftId)
         val active = sessions.updateAndGet { current ->
             val existing = current[key]
             val session = if (existing == null) {
@@ -71,6 +72,19 @@ internal class ChatDraftRepoImpl(
         } catch (_: Exception) {
             Log.e("Could not clear encrypted chat drafts on sign-out")
         }
+    }
+
+    override suspend fun removeThread(chatId: String, sourceMessageId: String) {
+        val userId = userStorage.sessionUserId.value ?: return
+        val key = Key(userId, threadKey(chatId, sourceMessageId))
+        val session = sessions.getAndUpdate { it - key }[key]
+        session?.writer?.job?.cancelAndJoin()
+        session?.writer?.draft?.clear()
+        storage.saveDraft(userId = userId, chatId = key.chatId, draft = null)
+    }
+
+    private fun threadKey(chatId: String, sourceMessageId: String): String {
+        return "comments:${chatId.length}:$chatId$sourceMessageId"
     }
 
     private data class Key(val userId: String?, val chatId: String)

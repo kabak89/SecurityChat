@@ -18,13 +18,12 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.security.chat.multiplatform.common.core.ui.entity.UiLceState
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.ChatInfoUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -43,6 +42,7 @@ class GroupChatMessageAnimationTest {
         append = LoadState.NotLoading(true),
     )
     private val sent = MessageUM.Outgoing.Text(
+        sourceMessageId = null,
         id = "sent",
         text = "Sent message",
         datetimeText = "12:00",
@@ -50,6 +50,7 @@ class GroupChatMessageAnimationTest {
         quote = null,
     )
     private val incoming = MessageUM.Incoming.Text(
+        sourceMessageId = null,
         id = "incoming",
         text = "Incoming message",
         datetimeText = "12:01",
@@ -144,8 +145,10 @@ class GroupChatMessageAnimationTest {
                     GroupChatContent(
                         modifier = Modifier.fillMaxSize(),
                         state = GroupChatState(
+                            comments = emptyMap(),
                             message = "",
                             syncState = UiLceState.NotStarted,
+                            failedCommentDialog = null,
                             alertDialogDescriptor = null,
                             fullscreenImage = null,
                             chatInfo = ChatInfoUM.empty(),
@@ -154,7 +157,6 @@ class GroupChatMessageAnimationTest {
                             replyQuote = null,
                         ),
                         messages = pages.collectAsLazyPagingItems(),
-                        events = emptyFlow(),
                         onBackClicked = {},
                         onMessageEdited = {},
                         onImagePicked = {},

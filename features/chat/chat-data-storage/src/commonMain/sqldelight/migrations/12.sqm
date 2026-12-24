@@ -1,0 +1,3 @@
+ALTER TABLE MessageTable ADD COLUMN sourceMessageId TEXT;
+ALTER TABLE MessageTable ADD COLUMN sourceAuthorId TEXT;
+CREATE INDEX MessageTable_feed ON MessageTable(chatId, sourceMessageId, timestamp, id);

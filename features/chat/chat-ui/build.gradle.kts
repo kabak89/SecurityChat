@@ -19,6 +19,7 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.zoomimage.compose.coil3)
             implementation(libs.navigationevent.compose)
+            implementation(libs.kmp.clipboard)
 
             implementation(projects.common.coreUi)
             implementation(projects.common.uiKit)

@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
+import com.arkivanov.decompose.router.stack.navigate
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
@@ -32,10 +33,11 @@ public class ChatComponentImpl(
         childStack(
             source = navigation,
             serializer = Params.serializer(),
-            initialConfiguration = run {
-                when (params) {
-                    is ChatComponent.Params.GroupChatId -> {
-                        Params.GroupChatParams(chatId = params.value)
+            initialStack = {
+                buildList {
+                    add(Params.GroupChatParams(chatId = params.value))
+                    params.initialSourceMessageId?.let { sourceMessageId ->
+                        add(Params.CommentsParams(params.value, sourceMessageId))
                     }
                 }
             },
@@ -45,6 +47,12 @@ public class ChatComponentImpl(
 
     override fun onBackClicked() {
         navigation.pop()
+    }
+
+    override fun openComments(sourceMessageId: String) {
+        navigation.navigate { stack ->
+            stack.take(1) + Params.CommentsParams(params.value, sourceMessageId)
+        }
     }
 
     private fun createChild(
@@ -60,12 +68,25 @@ public class ChatComponentImpl(
                         onExit = onExit,
                         chatId = params.chatId,
                         initialText = this.params.initialText,
+                        onComments = ::openComments,
                         onMore = {
                             onMore(params.chatId)
                         },
                         onCall = {
                             navigation.pushNew(Params.CallParams(chatId = params.chatId))
                         },
+                    ),
+                )
+            }
+
+            is Params.CommentsParams -> {
+                ChatComponent.Child.Comments(
+                    component = CommentsComponentImpl(
+                        chatId = params.chatId,
+                        sourceMessageId = params.sourceMessageId,
+                        onExit = { navigation.pop() },
+                        parentScope = getDiScope(),
+                        componentContext = componentContext,
                     ),
                 )
             }
@@ -90,6 +111,9 @@ public class ChatComponentImpl(
         data class GroupChatParams(
             val chatId: String,
         ) : Params()
+
+        @Serializable
+        data class CommentsParams(val chatId: String, val sourceMessageId: String) : Params()
 
         @Serializable
         data class CallParams(val chatId: String) : Params()

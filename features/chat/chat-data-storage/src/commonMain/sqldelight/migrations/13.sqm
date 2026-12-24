@@ -1,0 +1,7 @@
+CREATE TABLE FailedComments (
+  messageId TEXT PRIMARY KEY NOT NULL,
+  chatId TEXT NOT NULL,
+  authorId TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  text TEXT NOT NULL
+);

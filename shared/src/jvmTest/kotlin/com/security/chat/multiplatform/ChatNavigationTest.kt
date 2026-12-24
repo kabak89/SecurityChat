@@ -19,6 +19,7 @@ import com.security.chat.multiplatform.fake.inMemoryDatabaseModule
 import com.security.chat.multiplatform.features.call.component.api.CallComponent
 import com.security.chat.multiplatform.features.chat.component.api.ChatComponent
 import com.security.chat.multiplatform.features.chat.component.api.GroupChatComponent
+import com.security.chat.multiplatform.features.chat.domain.CommentsModel
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
 import com.security.chat.multiplatform.features.chat_info.component.api.ChatInfoComponent
 import com.security.chat.multiplatform.features.chat_info.domain.repository.ChatInfoRepository
@@ -71,8 +72,58 @@ class ChatNavigationTest {
         }
 
     @Test
+    fun `comments have a separate draft and suppress notifications only for the active thread`() {
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
+            val parent = main.activeGroup()
+            val model = parent.getDiScope().get<GroupChatModel>()
+            model.setCurrentMessageText("parent draft")
+            parent.onCommentsClicked("first")
+            val chat = main.activeChat()
+            assertNull(chat.params.initialSourceMessageId)
+            val branch =
+                assertIs<ChatComponent.Child.Comments>(chat.childStack.value.active.instance).component
+            assertEquals("first", branch.sourceMessageId)
+            val comments = branch.getDiScope().get<CommentsModel>()
+            assertNull(branch.getDiScope().getOrNull<GroupChatModel>())
+            assertNull(parent.getDiScope().getOrNull<CommentsModel>())
+            assertTrue(push.isNotificationForChatMustBeShown("A"))
+            assertFalse(push.isNotificationForChatMustBeShown("comments:A:first"))
+            assertTrue(push.isNotificationForChatMustBeShown("comments:A:second"))
+            comments.setCurrentMessageText("comment draft")
+            main.openGroupChat("A", "other")
+            assertTrue(push.isNotificationForChatMustBeShown("A"))
+            assertTrue(push.isNotificationForChatMustBeShown("comments:A:first"))
+            assertFalse(push.isNotificationForChatMustBeShown("comments:A:other"))
+            chat.onBackClicked()
+            assertSame(parent, main.activeGroup())
+            assertFalse(push.isNotificationForChatMustBeShown("A"))
+            assertTrue(push.isNotificationForChatMustBeShown("comments:A:first"))
+            main.openGroupChat("A", "second")
+            assertEquals(
+                "second",
+                assertIs<ChatComponent.Child.Comments>(chat.childStack.value.active.instance).component.sourceMessageId,
+            )
+        }
+    }
+
+    @Test
+    fun `notification starts directly in comments and back opens the chat`() {
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = "root")) { main, push ->
+            val chat = main.activeChat()
+            assertEquals("root", chat.params.initialSourceMessageId)
+            val comments =
+                assertIs<ChatComponent.Child.Comments>(chat.childStack.value.active.instance)
+            assertEquals("root", comments.component.sourceMessageId)
+            assertTrue(push.isNotificationForChatMustBeShown("A"))
+            chat.onBackClicked()
+            assertEquals("A", main.activeGroup().chatId)
+            assertFalse(push.isNotificationForChatMustBeShown("A"))
+        }
+    }
+
+    @Test
     fun `notifications stack separate screens with one current draft per chat`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, push ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
             val first = main.activeGroup()
             val firstModel = first.getDiScope().get<GroupChatModel>()
             firstModel.setCurrentMessageText("first A")
@@ -125,7 +176,7 @@ class ChatNavigationTest {
 
     @Test
     fun `notification over chat info preserves both copies of the member screen`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, push ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
             val first = main.openMembers()
             assertTrue(push.isNotificationForChatMustBeShown("A"))
             main.openGroupChat("A")
@@ -147,7 +198,7 @@ class ChatNavigationTest {
 
     @Test
     fun `notification over a call opens the conversation and back returns to the call`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, push ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
             val first = main.openCall()
             assertTrue(push.isNotificationForChatMustBeShown("A"))
             main.openGroupChat("A")
@@ -178,7 +229,7 @@ class ChatNavigationTest {
 
     @Test
     fun `chat info screens share a repository only within the same parent`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             val first = main.openMembers()
             val repository = first.getDiScope().get<ChatInfoRepository>()
             val members = assertIs<ChatInfoComponent.Child.AddMember>(
@@ -205,7 +256,7 @@ class ChatNavigationTest {
 
     @Test
     fun `resizing keeps both components and the selected chat draft`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, push ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
             val list = main.list
             val first = main.activeGroup()
             val model = first.getDiScope().get<GroupChatModel>()
@@ -228,7 +279,7 @@ class ChatNavigationTest {
 
     @Test
     fun `selecting a different chat closes the call and replaces the conversation`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, push ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, push ->
             main.setPanelMode(ChildPanelsMode.DUAL)
             val first = main.activeGroup()
             val call = main.openCall().component
@@ -249,7 +300,7 @@ class ChatNavigationTest {
 
     @Test
     fun `switching from member selection replaces the chat and its information`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.setPanelMode(ChildPanelsMode.DUAL)
             val first = main.activeGroup()
             val info = main.openMembers()
@@ -263,7 +314,7 @@ class ChatNavigationTest {
 
     @Test
     fun `notification above settings preserves settings and the previous chat`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             val first = main.activeGroup()
             main.list.onSettingsClicked()
             val settings = assertIs<MainComponent.Child.Settings>(main.stack.active.instance)
@@ -278,7 +329,7 @@ class ChatNavigationTest {
 
     @Test
     fun `creating a chat from the list opens it without retaining the creation form`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.list.onAddClicked()
             val add = assertIs<MainComponent.Child.AddChat>(main.stack.active.instance)
             add.component.onGroupChatCreated("B")
@@ -290,7 +341,7 @@ class ChatNavigationTest {
 
     @Test
     fun `a notification for another chat closes the call but retains its conversation`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.setPanelMode(ChildPanelsMode.DUAL)
             val first = main.activeGroup()
             val call = main.openCall().component
@@ -304,7 +355,7 @@ class ChatNavigationTest {
 
     @Test
     fun `selecting the previous chat after a notification restores its draft`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.setPanelMode(ChildPanelsMode.DUAL)
             val first = main.activeGroup()
             first.getDiScope().get<GroupChatModel>().setCurrentMessageText("draft")
@@ -321,7 +372,7 @@ class ChatNavigationTest {
 
     @Test
     fun `chat selection follows the active conversation and clears when the panel closes`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             val manager = main.list.getDiScope().get<ChatSelectionManager>()
             val chatsScope = main.panels.value.main.instance.getDiScope()
             assertSame(manager, chatsScope.get<ChatSelectionManager>())
@@ -354,7 +405,7 @@ class ChatNavigationTest {
 
     @Test
     fun `both panels inherit main dependencies and keep their own models private`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             val mainScope = main.getDiScope()
             val listScope = main.list.getDiScope()
             val detailsScope = checkNotNull(main.panels.value.details).instance.getDiScope()
@@ -387,7 +438,7 @@ class ChatNavigationTest {
 
     @Test
     fun `restored navigation derives its own selection from the saved stack`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.openGroupChat("B")
             val selection = main.list.getDiScope().get<ChatSelectionManager>().selectedChatId
             val restoredLifecycle = LifecycleRegistry()
@@ -416,7 +467,7 @@ class ChatNavigationTest {
 
     @Test
     fun `sharing appends to a draft only once across navigation restoration`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             main.activeGroup().getDiScope().get<GroupChatModel>().setCurrentMessageText("draft")
             main.handleSendText("shared")
             main.list.onGroupChatClicked("A")
@@ -445,7 +496,7 @@ class ChatNavigationTest {
 
     @Test
     fun `closing and reopening the last chat restores its draft without advancing time`() {
-        withMain(MainComponent.Params.GroupChat("A")) { main, _ ->
+        withMain(MainComponent.Params.GroupChat("A", sourceMessageId = null)) { main, _ ->
             val model = main.activeGroup().getDiScope().get<GroupChatModel>()
             model.setCurrentMessageText("quick edit")
             assertTrue(back.back())

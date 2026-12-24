@@ -35,6 +35,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
@@ -44,17 +45,22 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.time.Duration.Companion.seconds
 
 public interface ChatNetworkManager {
-    public suspend fun getMessages(chatId: String): List<ChatMessageNM>
+    public suspend fun getPendingSource(chatId: String, messageId: String): ChatMessageNM?
+    public suspend fun getMessages(
+        chatId: String,
+        sourceMessageId: String? = null,
+    ): List<ChatMessageNM>
 
     public suspend fun getNewMessagesFlow(
         chatId: String,
         authorId: String,
         deviceId: String,
+        sourceMessageId: String? = null,
     ): Flow<ChatMessageNM>
 
     public suspend fun processNewMessages(serializedMessages: String): List<ChatMessageNM>
 
-    public fun getEventsFlow(chatId: String): Flow<ChatEventNM>
+    public fun getEventsFlow(chatId: String, sourceMessageId: String? = null): Flow<ChatEventNM>
     public suspend fun acknowledgeEvent(event: ChatEventNM)
     public suspend fun publishMessageReceivedEvent(
         eventId: String,
@@ -101,21 +107,35 @@ internal class ChatNetworkManagerImpl(
         )
     }
 
-    override suspend fun getMessages(chatId: String): List<ChatMessageNM> {
+    override suspend fun getMessages(
+        chatId: String,
+        sourceMessageId: String?,
+    ): List<ChatMessageNM> {
         return networkManager.runGet<GetMessagesResponse>(
             relativePath = "/messages",
-            request = mapOf("chat-id" to chatId),
+            request = buildMap {
+                put("chat-id", chatId)
+                if (sourceMessageId == null) {
+                    put("include-comments", "true")
+                } else {
+                    put("source-message-id", sourceMessageId)
+                }
+            },
         )
             .messages
             .mapNotNull { it.toNM(json = json) }
+            .filter { sourceMessageId == null || it.sourceMessageId == sourceMessageId }
     }
 
     override suspend fun getNewMessagesFlow(
         chatId: String,
         authorId: String,
         deviceId: String,
+        sourceMessageId: String?,
     ): Flow<ChatMessageNM> {
         val subscribeMessage = ChatSubscribeMessage(
+            sourceMessageId = sourceMessageId,
+            includeComments = sourceMessageId == null,
             chatId = chatId,
             authorId = authorId,
             deviceId = deviceId,
@@ -127,6 +147,7 @@ internal class ChatNetworkManagerImpl(
                 type = "chat_message",
             )
             .mapNotNull { it.toNM(json = json) }
+            .filter { sourceMessageId == null || it.sourceMessageId == sourceMessageId }
     }
 
     override suspend fun processNewMessages(serializedMessages: String): List<ChatMessageNM> {
@@ -134,10 +155,15 @@ internal class ChatNetworkManagerImpl(
             .mapNotNull { it.toNM(json = json) }
     }
 
-    override fun getEventsFlow(chatId: String): Flow<ChatEventNM> {
+    override fun getEventsFlow(chatId: String, sourceMessageId: String?): Flow<ChatEventNM> {
         return liveEventsManager
             .subscribeEvents<JsonElement, ChatEventsSubscribeMessage>(
-                subscribeMessage = ChatEventsSubscribeMessage(scope = "chat", chatId = chatId),
+                subscribeMessage = ChatEventsSubscribeMessage(
+                    scope = "chat",
+                    chatId = chatId,
+                    sourceMessageId = sourceMessageId,
+                    includeComments = sourceMessageId == null,
+                ),
                 type = "events",
             )
             .mapNotNull { event ->
@@ -261,7 +287,7 @@ internal class ChatNetworkManagerImpl(
     override suspend fun sendMessage(message: BaseMessageRequest): List<String>? {
         val request = when (message) {
             is TextMessageRequest -> SendMessageRequest(
-                type = "text",
+                type = if (message.sourceMessageId == null) "text" else "comment",
                 message = json.encodeToString(message),
             )
 
@@ -282,6 +308,14 @@ internal class ChatNetworkManagerImpl(
             return message.recipients.map { it.recipientId }
         }
         return null
+    }
+
+    override suspend fun getPendingSource(chatId: String, messageId: String): ChatMessageNM? {
+        return networkManager.runGet<GetMessagesResponse>(
+            relativePath = "/messages",
+            request = mapOf("chat-id" to chatId, "message-id" to messageId),
+        ).messages.mapNotNull { it.toNM(json) }
+            .firstOrNull { it.id == messageId && it.sourceMessageId == null }
     }
 
     private suspend fun publishEvent(request: ChatEventPublishRequest) {

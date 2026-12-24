@@ -42,6 +42,33 @@ class ChatDraftTest {
     private val settings = MemorySettings().apply { putString("KEY_USER_ID", "me") }
 
     @Test
+    fun `thread drafts survive reopening and deleting a source clears only that thread`() {
+        runTest {
+            withDrafts { koin ->
+                val repo = koin.get<ChatDraftRepo>()
+                for (id in listOf(null, "a", "b")) {
+                    val draft =
+                        repo.open(chatId = "A", owner = backgroundScope, sourceMessageId = id)
+                    draft.setText(id ?: "main")
+                    draft.flush()
+                }
+                runCurrent()
+                repo.removeThread("A", "a")
+            }
+            withDrafts { koin ->
+                val repo = koin.get<ChatDraftRepo>()
+                val main = repo.open("A", backgroundScope)
+                val a = repo.open(chatId = "A", owner = backgroundScope, sourceMessageId = "a")
+                val b = repo.open(chatId = "A", owner = backgroundScope, sourceMessageId = "b")
+                runCurrent()
+                assertEquals("main", main.state.value.text)
+                assertEquals("", a.state.value.text)
+                assertEquals("b", b.state.value.text)
+            }
+        }
+    }
+
+    @Test
     fun `edits are debounced per chat and survive recreating the application`() {
         runTest {
             withDrafts { koin ->
@@ -107,6 +134,8 @@ class ChatDraftTest {
             withDrafts { koin ->
                 koin.get<ChatStorage>().saveMessage(
                     MessageSM.Text(
+                        sourceMessageId = null,
+                        sourceAuthorId = null,
                         id = "original",
                         chatId = "A",
                         recipients = emptyList(),

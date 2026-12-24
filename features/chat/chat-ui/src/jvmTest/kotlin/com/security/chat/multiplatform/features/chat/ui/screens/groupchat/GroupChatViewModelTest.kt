@@ -3,19 +3,24 @@ package com.security.chat.multiplatform.features.chat.ui.screens.groupchat
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import com.security.chat.multiplatform.common.core.domain.BaseModel
+import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.core.threading.DispatcherProviderInterface
+import com.security.chat.multiplatform.common.core.ui.entity.PrintableText
 import com.security.chat.multiplatform.features.chat.domain.GroupChatModel
 import com.security.chat.multiplatform.features.chat.domain.entity.ChatInfo
+import com.security.chat.multiplatform.features.chat.domain.entity.CommentSummary
+import com.security.chat.multiplatform.features.chat.domain.entity.FailedComment
 import com.security.chat.multiplatform.features.chat.domain.entity.Message
 import com.security.chat.multiplatform.features.chat.domain.entity.MessageQuote
 import com.security.chat.multiplatform.features.chat.domain.entity.PickedImage
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -27,8 +32,12 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.Test
 import ru.kode.remo.Task0
 import ru.kode.remo.Task1
+import securitychat.common.localization.generated.resources.common_close
+import securitychat.common.localization.generated.resources.group_chat_comment_not_sent
+import securitychat.common.localization.generated.resources.group_chat_copy_comment
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -56,6 +65,7 @@ class GroupChatViewModelTest {
                 vm.viewState.onEach { state = it }.launchIn(backgroundScope)
                 runCurrent()
                 val message = MessageUM.Outgoing.Text(
+                    sourceMessageId = null,
                     id = "message",
                     text = "text",
                     datetimeText = "12:10",
@@ -100,8 +110,61 @@ class GroupChatViewModelTest {
             }
         }
 
+    @Test
+    fun `unsent comment is offered on return to chat and disappears after dismissal`() {
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val model = FakeModel(dispatcher)
+            model.start(parentScope = backgroundScope)
+            val vm = GroupChatViewModel(
+                groupChatModel = model,
+                analytics = stub { error("Unexpected analytics call: $it") },
+                dispatcherProvider = object : DispatcherProviderInterface {
+                    override val Default = dispatcher
+                    override val IO = dispatcher
+                    override val Unconfined = dispatcher
+                    override val Main = Dispatchers.Main
+                },
+            )
+            try {
+                vm.viewState.launchIn(backgroundScope)
+                runCurrent()
+                model.failed.value = FailedComment("comment", "Keep this text")
+                runCurrent()
+                assertNull(vm.viewState.value.failedCommentDialog)
+                vm.onViewActive()
+                runCurrent()
+                val dialog = assertNotNull(vm.viewState.value.failedCommentDialog)
+                val content = dialog.content
+                assertEquals(
+                    StringRes.group_chat_comment_not_sent,
+                    assertIs<PrintableText.StringRes>(content.title).resId,
+                )
+                assertEquals(PrintableText.Raw("Keep this text"), content.message)
+                assertEquals(
+                    StringRes.group_chat_copy_comment,
+                    assertIs<PrintableText.StringRes>(content.positiveButtonText).resId,
+                )
+                assertEquals(
+                    StringRes.common_close,
+                    assertIs<PrintableText.StringRes>(content.negativeButtonText).resId,
+                )
+                assertNotNull(dialog.positiveAction)
+                dialog.dismissAction()
+                runCurrent()
+                assertNull(model.failed.value)
+                assertNull(vm.viewState.value.failedCommentDialog)
+            } finally {
+                vm.viewModelScope.cancel()
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
     private class FakeModel(dispatcher: CoroutineDispatcher) : BaseModel(dispatcher),
         GroupChatModel {
+        val failed = MutableStateFlow<FailedComment?>(null)
         val deletedIds = mutableListOf<String>()
         val deletionCompleted = CompletableDeferred<Unit>()
         var failure: Throwable? = null
@@ -116,6 +179,14 @@ class GroupChatViewModelTest {
         override val sendMessage: Task0<Unit> = task { -> }
         override val syncMessages: Task0<Unit> = task { -> }
         override val markMessagesReadUpTo: Task1<String, Unit> = task { _ -> }
+
+        override fun failedComment(): Flow<FailedComment?> = failed
+
+        override suspend fun dismissFailedComment(messageId: String) {
+            if (failed.value?.messageId == messageId) failed.value = null
+        }
+
+        override fun commentSummaries(): Flow<Map<String, CommentSummary>> = emptyFlow()
 
         override fun setChatId(id: String, initialText: String?) = Unit
         override fun setCurrentMessageText(text: String) = Unit

@@ -12,21 +12,19 @@ public interface ChatComponent : BaseComponent, DiScopeHolder, BackHandlerOwner 
     public val params: Params
 
     public fun onBackClicked()
+    public fun openComments(sourceMessageId: String)
 
     public val childStack: Value<ChildStack<*, Child>>
 
     public sealed interface Child {
         public class GroupChat(public val component: GroupChatComponent) : Child
+        public class Comments(public val component: CommentsComponent) : Child
         public class Call(public val component: CallComponent) : Child
     }
 
-    public sealed interface Params {
-        public val value: String
-        public val initialText: String?
-
-        public data class GroupChatId(
-            override val value: String,
-            override val initialText: String? = null,
-        ) : Params
-    }
+    public data class Params(
+        val value: String,
+        val initialText: String?,
+        val initialSourceMessageId: String?,
+    )
 }

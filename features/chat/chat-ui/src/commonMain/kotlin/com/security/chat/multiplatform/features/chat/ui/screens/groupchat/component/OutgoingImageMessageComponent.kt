@@ -29,8 +29,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.ImageComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.MessageQuoteComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.OutgoingMessageMetadata
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable

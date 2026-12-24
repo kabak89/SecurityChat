@@ -11,4 +11,6 @@ internal data class TextMessageResponse(
     @SerialName("timestamp") override val timestamp: Long,
     @SerialName("text") val text: String,
     @SerialName("replyToMessageId") override val replyToMessageId: String?,
+    val sourceMessageId: String?,
+    val sourceAuthorId: String?,
 ) : BaseMessage

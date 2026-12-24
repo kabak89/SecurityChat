@@ -19,10 +19,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.core.localization.StringRes
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.OutgoingMessageComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import securitychat.common.localization.generated.resources.group_chat_comment
 import securitychat.common.localization.generated.resources.group_chat_delete_message
 import securitychat.common.localization.generated.resources.group_chat_reply
 
@@ -38,6 +40,7 @@ internal fun MessageActionsComponent(
     onDismiss: () -> Unit,
     onReplyClicked: () -> Unit,
     onDeleteClicked: (() -> Unit)? = null,
+    onCommentClicked: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -64,6 +67,11 @@ internal fun MessageActionsComponent(
                     label = StringRes.group_chat_reply,
                     tag = MESSAGE_REPLY_ACTION_TAG,
                     onClick = onReplyClicked,
+                )
+                MessageActionsMenuItem(
+                    label = StringRes.group_chat_comment,
+                    tag = "message_comment_action",
+                    onClick = onCommentClicked,
                 )
                 if (onDeleteClicked != null) {
                     MessageActionsMenuItem(
@@ -93,11 +101,13 @@ internal fun MessageActionsMenuPreview() {
                 onClicked = {},
                 onDismiss = {},
                 onReplyClicked = {},
+                onCommentClicked = {},
                 onDeleteClicked = {},
             ) {
                 OutgoingMessageComponent(
                     modifier = Modifier.fillMaxWidth(),
                     message = MessageUM.Outgoing.Text(
+                        sourceMessageId = null,
                         id = "message",
                         text = "some text",
                         datetimeText = "12:10",

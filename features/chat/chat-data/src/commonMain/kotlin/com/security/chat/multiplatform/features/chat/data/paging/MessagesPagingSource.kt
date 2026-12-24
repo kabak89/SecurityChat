@@ -19,6 +19,7 @@ internal class MessagesPagingSource(
     private val chatStorage: ChatStorage,
     dispatcherProvider: DispatcherProviderInterface,
     private val initialPosition: MessagePosition?,
+    private val sourceMessageId: String? = null,
 ) : PagingSource<MessagePosition, PagedMessage>() {
 
     private val scope = CoroutineScope(
@@ -47,6 +48,7 @@ internal class MessagesPagingSource(
             }
             val quoteIds = messages.mapNotNull { it.replyToMessageId }.toSet()
             val quotes = chatStorage.getMessagesByIds(chatId = chatId, messageIds = quoteIds)
+                .filter { it.sourceMessageId == null }
                 .associateBy { it.id }
             LoadResult.Page(
                 data = messages.map { message ->
@@ -93,6 +95,7 @@ internal class MessagesPagingSource(
 
     private suspend fun loadPrepend(key: MessagePosition, limit: Long): List<MessageSM> {
         return chatStorage.getClosestNewerMessages(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             afterTimestamp = key.timestamp,
             afterId = key.id,
@@ -102,6 +105,7 @@ internal class MessagesPagingSource(
 
     private suspend fun loadAppend(key: MessagePosition, limit: Long): List<MessageSM> {
         return chatStorage.getMessagesAtOrBefore(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             beforeTimestamp = key.timestamp,
             beforeId = key.id,
@@ -111,10 +115,15 @@ internal class MessagesPagingSource(
 
     private suspend fun loadRefresh(anchor: MessagePosition?, limit: Long): List<MessageSM> {
         if (anchor == null) {
-            return chatStorage.getNewestMessages(chatId = chatId, limit = limit)
+            return chatStorage.getNewestMessages(
+                chatId = chatId,
+                limit = limit,
+                sourceMessageId = sourceMessageId,
+            )
         }
         val newer = loadPrepend(key = anchor, limit = limit / 2)
         val olderAndAnchor = chatStorage.getMessagesAtOrBefore(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             beforeTimestamp = anchor.timestamp,
             beforeId = anchor.id,

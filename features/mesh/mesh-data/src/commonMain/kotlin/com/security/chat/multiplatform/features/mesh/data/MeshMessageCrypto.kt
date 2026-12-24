@@ -56,6 +56,8 @@ internal class MeshMessageCrypto(
                 timestamp = message.timestamp,
                 recipients = recipients,
                 message = chatDataHelper.encryptText(text = message.text, key = key),
+                sourceMessageId = message.sourceMessageId,
+                sourceAuthorId = message.sourceAuthorId,
                 replyToMessageId = message.replyToMessageId,
             ),
         )

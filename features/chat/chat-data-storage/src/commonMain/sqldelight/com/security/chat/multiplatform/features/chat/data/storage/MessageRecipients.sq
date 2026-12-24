@@ -33,6 +33,7 @@ SELECT MessageTable.id
 FROM MessageTable
 WHERE MessageTable.chatId = :chatId AND MessageTable.authorId = :authorId
   AND MessageTable.replyToMessageId IS NULL
+  AND MessageTable.sourceMessageId IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM MessageRecipients
     WHERE MessageRecipients.messageId = MessageTable.id
@@ -67,6 +68,7 @@ WHERE userId = :userId AND status = 'ReceivedByReceiver'
     FROM MessageTable AS message
     JOIN MessageTable AS boundary ON boundary.id = :messageId
     WHERE message.chatId = :chatId AND boundary.chatId = :chatId
+      AND boundary.sourceMessageId IS :sourceMessageId AND message.sourceMessageId IS boundary.sourceMessageId
       AND message.authorId != :userId
       AND (message.timestamp < boundary.timestamp
         OR (message.timestamp = boundary.timestamp AND message.id <= boundary.id))
@@ -81,6 +83,7 @@ WHERE userId = :userId AND status = 'ReceivedByReceiver'
     FROM MessageTable AS message
     JOIN MessageTable AS boundary ON boundary.id = :messageId
     WHERE message.chatId = :chatId AND boundary.chatId = :chatId
+      AND boundary.sourceMessageId IS :sourceMessageId AND message.sourceMessageId IS boundary.sourceMessageId
       AND message.authorId != :userId
       AND (message.timestamp < boundary.timestamp
         OR (message.timestamp = boundary.timestamp AND message.id <= boundary.id))

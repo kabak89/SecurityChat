@@ -18,6 +18,8 @@ internal suspend fun ChatMessageNM.toSM(
                 text = decryptMessage(text, key),
                 authorId = authorId,
                 timestamp = timestamp,
+                sourceMessageId = sourceMessageId,
+                sourceAuthorId = sourceAuthorId,
                 replyToMessageId = replyToMessageId,
                 recipients = recipients,
             )

@@ -19,6 +19,7 @@ FROM MessageTable AS message
 JOIN MessageRecipients ON MessageRecipients.messageId = message.id
 JOIN MessageTable AS boundary ON boundary.id = :messageId
 WHERE message.chatId = :chatId AND boundary.chatId = :chatId
+  AND boundary.sourceMessageId IS :sourceMessageId AND message.sourceMessageId IS boundary.sourceMessageId
   AND message.authorId != :readByUserId
   AND MessageRecipients.userId = :readByUserId
   AND MessageRecipients.status = 'ReceivedByReceiver'

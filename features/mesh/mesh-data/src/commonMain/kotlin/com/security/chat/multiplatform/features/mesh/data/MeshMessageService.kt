@@ -13,7 +13,9 @@ import com.security.chat.multiplatform.common.core.time.TimeProvider
 import com.security.chat.multiplatform.common.encryption.verifyRsa
 import com.security.chat.multiplatform.common.settings.PublicSettings
 import com.security.chat.multiplatform.features.chat.data.common.ChatEventsPublisher
+import com.security.chat.multiplatform.features.chat.data.common.IncomingMessageNotifier
 import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessageScheduler
+import com.security.chat.multiplatform.features.chat.data.common.canSendComment
 import com.security.chat.multiplatform.features.chat.data.storage.ChatStorage
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageRecipientSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
@@ -58,7 +60,7 @@ public class MeshMessageService internal constructor(
     private val userStorage: UserStorage,
     private val outgoing: OutgoingMessageScheduler,
     private val chatEvents: ChatEventsPublisher,
-    private val notifier: MeshIncomingNotifier,
+    private val notifier: IncomingMessageNotifier,
     private val settings: PublicSettings,
     private val backgroundWork: BackgroundWorkManager,
     private val connectivity: ConnectivityObserver,
@@ -355,7 +357,8 @@ public class MeshMessageService internal constructor(
             })"
         }
         val receipt = try {
-            api.upload(packet)
+            val payload = json.decodeFromString<MeshMessagePayload>(packet.payload)
+            api.upload(packet, isComment = payload.message.sourceMessageId != null)
         } catch (error: NetworkError) {
             if (error.statusCode !in setOf(400, 403, 410, 413, 422)) {
                 log.d { "Mesh message=${row.messageId} remains queued after HTTP ${error.statusCode}" }
@@ -602,6 +605,8 @@ public class MeshMessageService internal constructor(
                 authorId = payload.authorId,
                 timestamp = message.timestamp,
                 text = text,
+                sourceMessageId = message.sourceMessageId,
+                sourceAuthorId = message.sourceAuthorId,
                 replyToMessageId = message.replyToMessageId,
             ),
             receivedByUserId = row.ownerId,
@@ -611,7 +616,7 @@ public class MeshMessageService internal constructor(
             log.d { "Saved BLE message=${message.id} to the local chat and queued recipient confirmation" }
             chatEvents.start(message.chatId)
             log.d { "Requesting local chat notification for BLE message=${message.id}" }
-            notifier.notify(message.chatId)
+            notifier.notify(message.chatId, message.sourceMessageId)
         } else {
             log.d { "Local chat skipped inserting mesh message=${message.id}, already stored or deleted" }
         }
@@ -628,6 +633,7 @@ public class MeshMessageService internal constructor(
             val texts = chatStorage.getOutgoingTextForMesh(ownerId)
             log.d { "Checked outgoing text messages for BLE (count=${texts.size})" }
             texts.filter { seenMessageIds.add(it.id) }.mapNotNull { message ->
+                if (!chatStorage.canSendComment(message)) return@mapNotNull null
                 val chat = chatsStorage.getChat(message.chatId) ?: return@mapNotNull null
                 if (!chat.isActiveMember(ownerId) || message.recipients.any {
                         !chat.isActiveMember(
@@ -835,6 +841,8 @@ public class MeshMessageService internal constructor(
         originDeviceId: String,
     ): Boolean {
         val peerId = transfer.target.deviceId
+        val supportsComments =
+            stateLock.withLock { peerHellos[transfer.target.peer]?.supportsComments == true }
         val row = transfer.row
         if (row.isExpired(now())) return false
         if (storage.hasTransfer(peerId, row.packetHash)) return true
@@ -844,6 +852,7 @@ public class MeshMessageService internal constructor(
             if (current.receipt != null || peerId in storage.getSources(row.packetHash)) return false
             val signed = json.decodeFromString<SignedMeshData>(rawPacket)
             val payload = json.decodeFromString<MeshMessagePayload>(signed.payload)
+            if (payload.message.sourceMessageId != null && !supportsComments) return false
             val chat = chatsStorage.getChat(payload.message.chatId)
             if (chat != null && (!chat.isActiveMember(payload.authorId) ||
                         payload.message.recipients.any { !chat.isActiveMember(it.recipientId) })
@@ -856,6 +865,7 @@ public class MeshMessageService internal constructor(
         }
         val packet = json.decodeFromString<SignedMeshData>(row.packet ?: return false)
         val payload = json.decodeFromString<MeshMessagePayload>(packet.payload)
+        if (payload.message.sourceMessageId != null && !supportsComments) return false
         val message = payload.message
         return outgoing.sendDeleteMutex.withLock {
             if (!isCurrentSession(row.ownerId, originDeviceId)) return@withLock false
@@ -870,9 +880,10 @@ public class MeshMessageService internal constructor(
                 return@withLock false
             }
             val stored = chatStorage.getMessage(chatId = message.chatId, messageId = message.id)
-            if (stored == null || stored.authorId != row.ownerId || !stored.hasSameMeshRecipients(
-                    payload,
+            if (stored == null || stored.authorId != row.ownerId || !chatStorage.canSendComment(
+                    stored,
                 ) ||
+                !stored.hasSameMeshRecipients(payload) ||
                 stored.recipients.none {
                     it.status == Status.Created || (it.userId != row.ownerId && it.status == Status.Sent)
                 } ||
@@ -895,7 +906,11 @@ public class MeshMessageService internal constructor(
 
     private suspend fun sendHello(peer: MeshPeer, localDeviceId: String) {
         if (peer in sentHellos) return
-        val frame = MeshFrame.Hello(localDeviceId, supportsPacketAcknowledgements = true)
+        val frame = MeshFrame.Hello(
+            deviceId = localDeviceId,
+            supportsPacketAcknowledgements = true,
+            supportsComments = true,
+        )
         repo.send(peer = peer, text = json.encodeToString<MeshFrame>(frame))
         sentHellos.add(peer)
         log.d { "Sent mesh hello (session=${peer.sessionId})" }

@@ -84,7 +84,10 @@ private fun Intent.toDeepLink(): RootComponent.DeepLink? {
 
     return when (action) {
         IntentBuilderContract.ACTION_OPEN_GROUP_CHAT -> {
-            RootComponent.DeepLink.OpenGroupChat(chatId = chatId)
+            RootComponent.DeepLink.OpenGroupChat(
+                chatId = chatId,
+                sourceMessageId = getStringExtra(IntentBuilderContract.EXTRA_SOURCE_MESSAGE_ID),
+            )
         }
 
         else -> null

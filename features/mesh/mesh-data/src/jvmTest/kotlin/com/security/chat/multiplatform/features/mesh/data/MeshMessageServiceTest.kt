@@ -16,6 +16,7 @@ import com.security.chat.multiplatform.common.encryption.signRsa
 import com.security.chat.multiplatform.common.settings.PublicSettings
 import com.security.chat.multiplatform.features.chat.data.common.ChatDataHelper
 import com.security.chat.multiplatform.features.chat.data.common.ChatEventsPublisher
+import com.security.chat.multiplatform.features.chat.data.common.IncomingMessageNotifier
 import com.security.chat.multiplatform.features.chat.data.common.OutgoingMessageScheduler
 import com.security.chat.multiplatform.features.chat.data.network.entity.network.RecipientCiphertext
 import com.security.chat.multiplatform.features.chat.data.network.entity.network.TextMessageRequest
@@ -113,6 +114,8 @@ class MeshMessageServiceTest {
                 val logs = mutableListOf<String>()
                 val markedSent = mutableListOf<Pair<String, List<*>>>()
                 val ownMessages = mutableMapOf<String, MessageSM.Text>()
+                var localPhoto: MessageSM.Image? = null
+                var deletingPhoto = false
                 val savedMessages = MutableSharedFlow<String>()
                 val cancelledWork = mutableListOf<String>()
                 var periodicInput: Map<String, String>? = null
@@ -140,7 +143,9 @@ class MeshMessageServiceTest {
                             "migrateMessageStatuses" -> Unit
                             "getOutgoingTextForMesh" -> ownMessages.values.toList()
                             "getMessage" -> ownMessages[args[1]]
-                            "isMessageDeletionPending" -> false
+                                ?: localPhoto?.takeIf { it.id == args[1] }
+
+                            "isMessageDeletionPending" -> deletingPhoto && args[1] == localPhoto?.id
                             "markMessageSent" -> {
                                 markedSent += (args[0] as String) to (args[1] as List<*>)
                                 Unit
@@ -165,7 +170,7 @@ class MeshMessageServiceTest {
                     userStorage = user,
                     outgoing = outgoing,
                     chatEvents = stub<ChatEventsPublisher> { method, _ -> error(method) },
-                    notifier = MeshIncomingNotifier { error("Unexpected local notification") },
+                    notifier = IncomingMessageNotifier { _, _ -> error("Unexpected local notification") },
                     settings = settings,
                     backgroundWork = stub<BackgroundWorkManager> { method, args ->
                         when (method) {
@@ -230,11 +235,19 @@ class MeshMessageServiceTest {
                 repo.ready.value = listOf(source, next)
                 val sourceId = Uuid.random().toString()
                 val nextId = Uuid.random().toString()
-                val nextHello = MeshFrame.Hello(nextId, supportsPacketAcknowledgements = true)
+                val nextHello = MeshFrame.Hello(
+                    deviceId = nextId,
+                    supportsPacketAcknowledgements = true,
+                    supportsComments = null,
+                )
                 repo.incoming.send(
                     frame(
                         source,
-                        MeshFrame.Hello(sourceId, supportsPacketAcknowledgements = true),
+                        MeshFrame.Hello(
+                            deviceId = sourceId,
+                            supportsPacketAcknowledgements = true,
+                            supportsComments = null,
+                        ),
                     ),
                 )
                 repo.incoming.send(frame(next, nextHello))
@@ -244,6 +257,8 @@ class MeshMessageServiceTest {
                     createdAt = now,
                     expiresAt = now + PACKET_DURATION,
                     message = TextMessageRequest(
+                        sourceMessageId = null,
+                        sourceAuthorId = null,
                         membershipVersion = 0L,
                         id = messageId,
                         chatId = chatId,
@@ -375,7 +390,12 @@ class MeshMessageServiceTest {
 
                 val reconnected = MeshPeer("source reconnected")
                 repo.ready.value = listOf(reconnected, next)
-                repo.incoming.send(frame(reconnected, MeshFrame.Hello(sourceId)))
+                repo.incoming.send(
+                    frame(
+                        reconnected,
+                        MeshFrame.Hello(deviceId = sourceId, supportsComments = null),
+                    ),
+                )
                 runCurrent()
                 worker.run(workInput)
                 assertEquals(
@@ -387,6 +407,8 @@ class MeshMessageServiceTest {
                 val pendingRecipient =
                     MessageRecipientSM(userId = recipientId, status = Status.Sent)
                 val acceptedMessage = MessageSM.Text(
+                    sourceMessageId = null,
+                    sourceAuthorId = null,
                     id = outgoingId,
                     chatId = chatId,
                     recipients = listOf(pendingRecipient),
@@ -397,6 +419,24 @@ class MeshMessageServiceTest {
                 val sentViaNetwork = acceptedMessage.copy(id = Uuid.random().toString())
                 ownMessages[outgoingId] = acceptedMessage
                 ownMessages[sentViaNetwork.id] = sentViaNetwork
+                val photo = MessageSM.Image(
+                    id = Uuid.random().toString(),
+                    chatId = chatId,
+                    recipients = listOf(pendingRecipient.copy(status = Status.Created)),
+                    authorId = ownerId,
+                    timestamp = now,
+                    fileId = "photo",
+                    key = "key",
+                    isDownloaded = true,
+                    replyToMessageId = null,
+                )
+                localPhoto = photo
+                val comment = acceptedMessage.copy(
+                    id = Uuid.random().toString(),
+                    sourceMessageId = photo.id,
+                    sourceAuthorId = ownerId,
+                )
+                ownMessages[comment.id] = comment
                 online.value = true
                 repo.ready.value = listOf(next)
                 runCurrent()
@@ -408,10 +448,18 @@ class MeshMessageServiceTest {
                     packetsSentOnline.map { json.decodeFromString<MeshMessagePayload>(it.packet.payload).message.id },
                 )
                 assertEquals(outgoingPacket, packetsSentOnline.first().packet)
+                assertNull(storage.getOutgoing(ownerId, comment.id))
 
+                localPhoto = photo.copy(recipients = listOf(pendingRecipient))
+                deletingPhoto = true
                 repo.sent.clear()
                 worker.run(workInput)
                 assertTrue(repo.sent.none { it.second is MeshFrame.Message })
+                assertNull(storage.getOutgoing(ownerId, comment.id))
+                deletingPhoto = false
+                worker.run(workInput)
+                assertNotNull(storage.getOutgoing(ownerId, comment.id))
+                ownMessages.remove(comment.id)
 
                 ownMessages[outgoingId] = acceptedMessage.copy(
                     recipients = listOf(pendingRecipient.copy(status = Status.ReceivedByReceiver)),
@@ -457,7 +505,15 @@ class MeshMessageServiceTest {
                 repo.ready.value = listOf(nextReconnected, anotherPeer)
                 runCurrent()
                 repo.incoming.send(frame(nextReconnected, nextHello))
-                repo.incoming.send(frame(anotherPeer, MeshFrame.Hello(Uuid.random().toString())))
+                repo.incoming.send(
+                    frame(
+                        anotherPeer,
+                        MeshFrame.Hello(
+                            deviceId = Uuid.random().toString(),
+                            supportsComments = null,
+                        ),
+                    ),
+                )
                 runCurrent()
                 worker.run(workInput)
                 assertEquals(
@@ -484,7 +540,10 @@ class MeshMessageServiceTest {
                     ownerId = ownerId,
                     repo = repo,
                     source = next to nextHello,
-                    secondSource = reconnected to MeshFrame.Hello(sourceId),
+                    secondSource = reconnected to MeshFrame.Hello(
+                        deviceId = sourceId,
+                        supportsComments = null,
+                    ),
                     packet = waitingPacket,
                     deadline = deadline,
                     setTime = { now = it },
@@ -695,7 +754,11 @@ class MeshMessageServiceTest {
         repo.incoming.send(
             frame(
                 peer,
-                MeshFrame.Hello(newId, supportsPacketAcknowledgements = true),
+                MeshFrame.Hello(
+                    deviceId = newId,
+                    supportsPacketAcknowledgements = true,
+                    supportsComments = null,
+                ),
             ),
         )
         runCurrent()
@@ -719,7 +782,13 @@ class MeshMessageServiceTest {
         assertTrue(newId != oldId)
         val hellos = repo.sent.filter { it.second is MeshFrame.Hello }
         assertEquals(
-            listOf(peer to MeshFrame.Hello(newId, supportsPacketAcknowledgements = true)),
+            listOf(
+                peer to MeshFrame.Hello(
+                    deviceId = newId,
+                    supportsPacketAcknowledgements = true,
+                    supportsComments = true,
+                ),
+            ),
             hellos,
         )
     }

@@ -1,10 +1,11 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity
+package com.security.chat.multiplatform.features.chat.ui.screens.common.entity
 
 import androidx.compose.runtime.Immutable
 
 internal sealed interface MessageUM : ItemWithId {
 
     override val id: String
+    val sourceMessageId: String? get() = null
     val text: String
     val datetimeText: String
     val quote: MessageQuoteUM? get() = null
@@ -14,6 +15,7 @@ internal sealed interface MessageUM : ItemWithId {
 
         @Immutable
         data class Text(
+            override val sourceMessageId: String?,
             override val id: String,
             override val text: String,
             override val datetimeText: String,
@@ -38,6 +40,7 @@ internal sealed interface MessageUM : ItemWithId {
 
         @Immutable
         data class Text(
+            override val sourceMessageId: String?,
             override val id: String,
             override val text: String,
             override val datetimeText: String,

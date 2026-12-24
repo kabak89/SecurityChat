@@ -1,4 +1,4 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.component
+package com.security.chat.multiplatform.features.chat.ui.screens.common.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

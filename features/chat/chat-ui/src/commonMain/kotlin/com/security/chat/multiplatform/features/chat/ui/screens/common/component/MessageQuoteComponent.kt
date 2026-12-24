@@ -1,4 +1,4 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.component
+package com.security.chat.multiplatform.features.chat.ui.screens.common.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.icons.kit.DrawableRes
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageQuoteUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageQuoteUM
 import org.jetbrains.compose.resources.vectorResource
 import securitychat.common.icons_kit.generated.resources.ic_reply
 

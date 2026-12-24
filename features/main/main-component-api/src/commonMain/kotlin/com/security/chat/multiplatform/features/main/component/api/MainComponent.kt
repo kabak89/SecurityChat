@@ -19,7 +19,7 @@ public interface MainComponent : BackHandlerOwner, DiScopeHolder {
     public val panels: Value<ChildPanels<*, ChatsComponent, *, Details, Nothing, Nothing>>
 
     public fun onBackClicked()
-    public fun openGroupChat(chatId: String)
+    public fun openGroupChat(chatId: String, sourceMessageId: String? = null)
     public fun handleSendText(text: String)
     public fun setPanelMode(mode: ChildPanelsMode)
 
@@ -44,7 +44,7 @@ public interface MainComponent : BackHandlerOwner, DiScopeHolder {
     }
 
     public sealed interface Params {
-        public data class GroupChat(val chatId: String) : Params
+        public data class GroupChat(val chatId: String, val sourceMessageId: String?) : Params
         public data class ShareText(val text: String) : Params
     }
 }

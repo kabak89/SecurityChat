@@ -26,6 +26,9 @@ import com.security.chat.multiplatform.features.chat.data.storage.entity.Message
 import com.security.chat.multiplatform.features.chat.data.storage.entity.MessageSM
 import com.security.chat.multiplatform.features.chat.data.storage.entity.Status
 import com.security.chat.multiplatform.features.chat.domain.entity.ChatInfo
+import com.security.chat.multiplatform.features.chat.domain.entity.CommentSource
+import com.security.chat.multiplatform.features.chat.domain.entity.CommentSummary
+import com.security.chat.multiplatform.features.chat.domain.entity.FailedComment
 import com.security.chat.multiplatform.features.chat.domain.entity.FileDescriptor
 import com.security.chat.multiplatform.features.chat.domain.entity.ImageMessageDescriptor
 import com.security.chat.multiplatform.features.chat.domain.entity.Message
@@ -44,6 +47,7 @@ import com.security.chat.multiplatform.features.users.data.storage.entity.UserSM
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -72,6 +76,7 @@ internal class ChatRepoImpl(
         message: String,
         chatId: String,
         replyToMessageId: String?,
+        sourceMessageId: String?,
     ) {
         val chat = checkNotNull(chatsStorage.getChat(chatId))
         check(!chat.isReadOnly)
@@ -81,7 +86,18 @@ internal class ChatRepoImpl(
         val timestamp = timeProvider.now().toEpochMilliseconds()
         val messageId = Uuid.random().toString()
 
+        val source = sourceMessageId?.let { id ->
+            require(replyToMessageId == null)
+            checkNotNull(
+                chatStorage.getMessage(
+                    chatId,
+                    id,
+                ),
+            ).also { check(it.sourceMessageId == null) }
+        }
         val messageSm = MessageSM.Text(
+            sourceMessageId = sourceMessageId,
+            sourceAuthorId = source?.authorId,
             id = messageId,
             chatId = chatId,
             text = message,
@@ -124,10 +140,15 @@ internal class ChatRepoImpl(
         outgoingMessageScheduler.saveAndSchedule(messageSm, chat.membershipVersion)
     }
 
-    override suspend fun markMessagesReadUpTo(chatId: String, messageId: String) {
+    override suspend fun markMessagesReadUpTo(
+        chatId: String,
+        messageId: String,
+        sourceMessageId: String?,
+    ) {
         chatDataHelper.migrateMessageStatuses()
         val userId = checkNotNull(userStorage.getUserId())
         chatStorage.markMessagesReadUpTo(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             messageId = messageId,
             userId = userId,
@@ -137,18 +158,21 @@ internal class ChatRepoImpl(
 
     override suspend fun fetchMessages(
         chatId: String,
+        sourceMessageId: String?,
     ) {
-        chatDataHelper.fetchAndSaveMessages(chatId = chatId)
+        chatDataHelper.fetchAndSaveMessages(chatId, sourceMessageId)
     }
 
     override fun getMessagesPager(
         chatId: String,
         initialMessageId: String?,
+        sourceMessageId: String?,
     ): Flow<PagingData<Message>> {
         return flow {
             chatDataHelper.migrateMessageStatuses()
             val initialKey = initialMessageId?.let {
-                chatStorage.getMessage(chatId = chatId, messageId = it)?.toPosition()
+                chatStorage.getMessage(chatId = chatId, messageId = it)
+                    ?.takeIf { row -> row.sourceMessageId == sourceMessageId }?.toPosition()
             }
             var activeSource: MessagesPagingSource? = null
             val pager = Pager(
@@ -161,6 +185,7 @@ internal class ChatRepoImpl(
                 initialKey = initialKey,
                 pagingSourceFactory = {
                     MessagesPagingSource(
+                        sourceMessageId = sourceMessageId,
                         chatId = chatId,
                         chatStorage = chatStorage,
                         dispatcherProvider = dispatcherProvider,
@@ -191,11 +216,12 @@ internal class ChatRepoImpl(
         }
     }
 
-    override suspend fun subscribeToNewMessages(chatId: String) {
+    override suspend fun subscribeToNewMessages(chatId: String, sourceMessageId: String?) {
         val authorId = requireNotNull(userStorage.getUserId())
         val deviceId = requireNotNull(userStorage.getDeviceId())
 
         chatNetworkManager.getNewMessagesFlow(
+            sourceMessageId = sourceMessageId,
             chatId = chatId,
             authorId = authorId,
             deviceId = deviceId,
@@ -223,12 +249,12 @@ internal class ChatRepoImpl(
         chatPresenceHelper.setUserOnline()
     }
 
-    override suspend fun subscribeToEvents(chatId: String) {
+    override suspend fun subscribeToEvents(chatId: String, sourceMessageId: String?) {
         val userId = requireNotNull(userStorage.getUserId())
         chatDataHelper.migrateMessageStatuses()
         chatDataHelper.restoreOutgoingMessageRecipients(chatId)
         chatEventsPublisher.start(chatId)
-        chatNetworkManager.getEventsFlow(chatId).collect { event ->
+        chatNetworkManager.getEventsFlow(chatId, sourceMessageId).collect { event ->
             runSuspendCatching {
                 if (event.chatId != chatId) {
                     Log.e(
@@ -369,7 +395,7 @@ internal class ChatRepoImpl(
         outgoingMessageScheduler.sendDeleteMutex.withLock {
             val userId = requireNotNull(userStorage.getUserId())
             val message = chatStorage.getMessage(chatId = chatId, messageId = messageId) ?: return
-            if (message.authorId != userId) throw MessageDeletionError()
+            if (message.authorId != userId || message.sourceMessageId != null) throw MessageDeletionError()
             val enqueued = chatStorage.enqueueMessageDeletion(
                 chatId = chatId,
                 messageId = messageId,
@@ -389,6 +415,48 @@ internal class ChatRepoImpl(
 
     override fun readOnlyFlow(chatId: String): Flow<Boolean> {
         return chatsDataHelper.getChatInfoFlow(chatId).map { it?.isReadOnly == true }
+    }
+
+    override fun commentSummaries(chatId: String): Flow<Map<String, CommentSummary>> {
+        return flow {
+            val userId = checkNotNull(userStorage.getUserId())
+            emitAll(
+                chatStorage.observeCommentSummaries(chatId, userId).map { summaries ->
+                    summaries.mapValues { (_, value) ->
+                        CommentSummary(
+                            value.count,
+                            value.hasUnread,
+                        )
+                    }
+                },
+            )
+        }.distinctUntilChanged()
+    }
+
+    override fun commentSource(chatId: String, messageId: String): Flow<CommentSource?> {
+        return chatStorage.observeMessagesChanges(chatId).map {
+            val root = chatStorage.getMessage(chatId, messageId)
+            if (root == null || root.sourceMessageId != null) {
+                null
+            } else {
+                CommentSource((root as? MessageSM.Text)?.text?.lineSequence()?.firstOrNull())
+            }
+        }.distinctUntilChanged()
+    }
+
+    override fun failedComment(chatId: String): Flow<FailedComment?> {
+        return flow {
+            val userId = checkNotNull(userStorage.getUserId())
+            emitAll(
+                chatStorage.observeFailedComment(chatId, userId).map { failed ->
+                    failed?.let { FailedComment(it.messageId, it.text) }
+                },
+            )
+        }
+    }
+
+    override suspend fun dismissFailedComment(messageId: String) {
+        chatStorage.dismissFailedComment(messageId, checkNotNull(userStorage.getUserId()))
     }
 
     private suspend fun fetchMessageAuthor(authorId: String): MessageAuthor {

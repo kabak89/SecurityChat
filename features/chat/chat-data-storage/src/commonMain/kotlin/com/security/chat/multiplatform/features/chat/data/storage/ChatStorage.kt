@@ -2,6 +2,7 @@ package com.security.chat.multiplatform.features.chat.data.storage
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.security.chat.multiplatform.common.core.db.DatabaseCreator
 import com.security.chat.multiplatform.common.core.db.SecuredDatabaseDriverFactory
 import com.security.chat.multiplatform.common.core.threading.DispatcherProviderInterface
@@ -29,6 +30,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 public interface ChatStorage {
+    public fun observeFailedComment(chatId: String, userId: String): Flow<FailedCommentSM?>
+    public suspend fun dismissFailedComment(messageId: String, userId: String)
+    public fun observeCommentSummaries(
+        chatId: String,
+        userId: String,
+    ): Flow<Map<String, CommentSummarySM>>
     public suspend fun migrateMessageStatuses(userId: String)
     public suspend fun saveMessage(message: MessageSM)
     public suspend fun saveMessages(messages: List<MessageSM>)
@@ -45,13 +52,23 @@ public interface ChatStorage {
     public fun observePendingReadEvents(readByUserId: String): Flow<List<MessageReadEventSM>>
     public suspend fun markReadEventPublished(id: String, readByUserId: String)
     public suspend fun getMessages(chatId: String, limit: Long, offset: Long): List<MessageSM>
-    public suspend fun getNewestMessages(chatId: String, limit: Long): List<MessageSM>
-    public suspend fun getUnreadMessages(chatId: String, userId: String): List<MessageSM>
+    public suspend fun getNewestMessages(
+        chatId: String,
+        limit: Long,
+        sourceMessageId: String? = null,
+    ): List<MessageSM>
+
+    public suspend fun getUnreadMessages(
+        chatId: String,
+        userId: String,
+        sourceMessageId: String? = null,
+    ): List<MessageSM>
     public suspend fun getMessagesAtOrBefore(
         chatId: String,
         beforeTimestamp: Long,
         beforeId: String,
         limit: Long,
+        sourceMessageId: String? = null,
     ): List<MessageSM>
 
     /**
@@ -62,6 +79,7 @@ public interface ChatStorage {
         afterTimestamp: Long,
         afterId: String,
         limit: Long,
+        sourceMessageId: String? = null,
     ): List<MessageSM>
 
     public suspend fun getMessagesByIds(chatId: String, messageIds: Set<String>): List<MessageSM>
@@ -93,7 +111,12 @@ public interface ChatStorage {
         readByUserId: String,
     ): Boolean
 
-    public suspend fun markMessagesReadUpTo(chatId: String, messageId: String, userId: String)
+    public suspend fun markMessagesReadUpTo(
+        chatId: String,
+        messageId: String,
+        userId: String,
+        sourceMessageId: String? = null,
+    )
     public suspend fun clearAll()
 
     public suspend fun getMessage(chatId: String, messageId: String): MessageSM?
@@ -327,12 +350,17 @@ internal class ChatStorageImpl(
         }
     }
 
-    override suspend fun getNewestMessages(chatId: String, limit: Long): List<MessageSM> {
+    override suspend fun getNewestMessages(
+        chatId: String,
+        limit: Long,
+        sourceMessageId: String?,
+    ): List<MessageSM> {
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.attachRecipients(
                 db.messageTableQueries
                     .getNewest(
+                        sourceMessageId = sourceMessageId,
                         chatId = chatId,
                         limit = limit,
                         mapper = ::JoinedMessageRow,
@@ -342,12 +370,17 @@ internal class ChatStorageImpl(
         }
     }
 
-    override suspend fun getUnreadMessages(chatId: String, userId: String): List<MessageSM> {
+    override suspend fun getUnreadMessages(
+        chatId: String,
+        userId: String,
+        sourceMessageId: String?,
+    ): List<MessageSM> {
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.attachRecipients(
                 db.messageTableQueries
                     .getUnread(
+                        sourceMessageId = sourceMessageId,
                         chatId = chatId,
                         userId = userId,
                         mapper = ::JoinedMessageRow,
@@ -362,12 +395,14 @@ internal class ChatStorageImpl(
         beforeTimestamp: Long,
         beforeId: String,
         limit: Long,
+        sourceMessageId: String?,
     ): List<MessageSM> {
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.attachRecipients(
                 db.messageTableQueries
                     .getAtOrBefore(
+                        sourceMessageId = sourceMessageId,
                         chatId = chatId,
                         beforeTimestamp = beforeTimestamp,
                         beforeId = beforeId,
@@ -384,11 +419,13 @@ internal class ChatStorageImpl(
         afterTimestamp: Long,
         afterId: String,
         limit: Long,
+        sourceMessageId: String?,
     ): List<MessageSM> {
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             val joinedMessageRows = db.messageTableQueries
                 .getClosestNewerThan(
+                    sourceMessageId = sourceMessageId,
                     chatId = chatId,
                     afterTimestamp = afterTimestamp,
                     afterId = afterId,
@@ -528,23 +565,27 @@ internal class ChatStorageImpl(
         chatId: String,
         messageId: String,
         userId: String,
+        sourceMessageId: String?,
     ) {
         withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.transaction {
                 val unreadCount = db.messageRecipientsQueries.getUnreadCountUpTo(
+                    sourceMessageId = sourceMessageId,
                     userId = userId,
                     messageId = messageId,
                     chatId = chatId,
                 ).executeAsOne()
                 if (unreadCount > 0) {
                     db.messageReadEventsQueries.enqueueUpTo(
+                        sourceMessageId = sourceMessageId,
                         eventIdPrefix = "message.read:${userId.length}:$userId:",
                         readByUserId = userId,
                         messageId = messageId,
                         chatId = chatId,
                     )
                     db.messageRecipientsQueries.markReadUpTo(
+                        sourceMessageId = sourceMessageId,
                         userId = userId,
                         messageId = messageId,
                         chatId = chatId,
@@ -595,6 +636,7 @@ internal class ChatStorageImpl(
                 db.messageReadEventsQueries.removeAll()
                 db.deletedMessagesQueries.removeAll()
                 db.pendingMessageDeletionsQueries.removeAll()
+                db.failedCommentsQueries.removeAll()
             }
         }
     }
@@ -679,6 +721,12 @@ internal class ChatStorageImpl(
         return withContext(dispatcherProvider.IO) {
             val db = dbCreator.getDb()
             db.transactionWithResult {
+                /** A deletion event can race the worker's HTTP 410 response. Recover the text once. */
+                db.failedCommentsQueries.rememberUnsent(
+                    chatId = chatId,
+                    messageId = messageId,
+                    deletedByUserId = deletedByUserId,
+                )
                 db.deleteLocalMessage(
                     chatId = chatId,
                     messageId = messageId,
@@ -772,7 +820,60 @@ internal class ChatStorageImpl(
         }
     }
 
+    override fun observeCommentSummaries(
+        chatId: String,
+        userId: String,
+    ): Flow<Map<String, CommentSummarySM>> {
+        return dbCreator.dbFlow.flatMapLatest { db ->
+            db.messageTableQueries.getCommentSummaries(chatId = chatId, userId = userId)
+                .asFlow()
+                .mapToList(dispatcherProvider.IO)
+                .map { rows ->
+                    rows.associate {
+                        it.id to CommentSummarySM(
+                            it.total,
+                            (it.unread ?: 0L) > 0L,
+                        )
+                    }
+                }
+        }.flowOn(dispatcherProvider.IO)
+    }
+
+    override fun observeFailedComment(chatId: String, userId: String): Flow<FailedCommentSM?> {
+        return dbCreator.dbFlow.flatMapLatest { db ->
+            db.failedCommentsQueries.oldest(
+                chatId = chatId,
+                authorId = userId,
+                mapper = ::FailedCommentSM,
+            )
+                .asFlow().mapToOneOrNull(dispatcherProvider.IO)
+        }.distinctUntilChanged().flowOn(dispatcherProvider.IO)
+    }
+
+    override suspend fun dismissFailedComment(messageId: String, userId: String) {
+        withContext(dispatcherProvider.IO) {
+            dbCreator.getDb().failedCommentsQueries.dismiss(messageId, userId)
+        }
+    }
+
     private suspend fun ChatDb.persistMessage(message: MessageSM) {
+        val sourceId = message.sourceMessageId
+        if (sourceId != null) {
+            val sourceAuthor = message.sourceAuthorId ?: return
+            if (message.id == sourceId || message.replyToMessageId != null) return
+            if (deletedMessagesQueries.isDeleted(
+                    messageId = sourceId,
+                    chatId = message.chatId,
+                    authorId = sourceAuthor,
+                ).executeAsOne() > 0
+            ) return
+            val root = messageTableQueries.getMessage(
+                chatId = message.chatId,
+                messageId = sourceId,
+                mapper = ::JoinedMessageRow,
+            ).executeAsOneOrNull()
+            if (root != null && (root.authorId != sourceAuthor || root.sourceMessageId != null)) return
+        }
         if (deletedMessagesQueries.isDeleted(
                 messageId = message.id,
                 chatId = message.chatId,
@@ -843,6 +944,19 @@ internal class ChatStorageImpl(
             messageId = messageId,
             authorId = deletedByUserId,
         )
+        if (message?.sourceMessageId == null) {
+            messageTableQueries.getCommentsForDeletion(
+                chatId = chatId,
+                sourceMessageId = messageId,
+                sourceAuthorId = deletedByUserId,
+            ).executeAsList().forEach { child ->
+                deleteLocalMessage(
+                    chatId = chatId,
+                    messageId = child.id,
+                    deletedByUserId = child.authorId,
+                )
+            }
+        }
         if (message == null) return null
         messageReceivedEventsQueries.removeByMessageId(
             messageId = messageId,
@@ -860,3 +974,7 @@ internal class ChatStorageImpl(
         return message.fileId
     }
 }
+
+public data class FailedCommentSM(val messageId: String, val text: String)
+
+public data class CommentSummarySM(val count: Long, val hasUnread: Boolean)

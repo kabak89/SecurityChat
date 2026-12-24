@@ -9,16 +9,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageQuoteUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageStatusUM
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.IncomingMessageComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.component.OutgoingMessageComponent
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageQuoteUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageStatusUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.CommentSummaryUM
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -36,12 +41,14 @@ class MessageActionsInteractionTest {
                         enabled = true,
                         onClicked = { menuClicks++ },
                         onDismiss = {},
+                        onCommentClicked = {},
                         onReplyClicked = {},
                         onDeleteClicked = {},
                     ) {
                         OutgoingMessageComponent(
                             modifier = Modifier.fillMaxWidth(),
                             message = MessageUM.Outgoing.Text(
+                                sourceMessageId = null,
                                 id = "text",
                                 text = "hello",
                                 datetimeText = "12:10",
@@ -73,6 +80,7 @@ class MessageActionsInteractionTest {
                         enabled = true,
                         onClicked = { menuClicks++; expanded = true },
                         onDismiss = { expanded = false },
+                        onCommentClicked = {},
                         onReplyClicked = {},
                         onDeleteClicked = { deleteClicks++; expanded = false },
                     ) {
@@ -119,6 +127,7 @@ class MessageActionsInteractionTest {
                         enabled = true,
                         onClicked = { expanded = true },
                         onDismiss = { expanded = false },
+                        onCommentClicked = {},
                         onReplyClicked = {
                             replyClicks++
                             expanded = false
@@ -127,6 +136,7 @@ class MessageActionsInteractionTest {
                         IncomingMessageComponent(
                             modifier = Modifier.fillMaxWidth(),
                             message = MessageUM.Incoming.Text(
+                                sourceMessageId = null,
                                 id = "incoming",
                                 text = "An answer",
                                 datetimeText = "12:10",
@@ -150,6 +160,38 @@ class MessageActionsInteractionTest {
             onNodeWithTag(MESSAGE_DELETE_ACTION_TAG).assertDoesNotExist()
             onNodeWithTag(MESSAGE_REPLY_ACTION_TAG).performClick()
             runOnIdle { assertEquals(1, replyClicks) }
+        }
+    }
+
+    @Test
+    fun `comment count and unread indicator are vertically centered in the tap target`() {
+        runSkikoComposeUiTest(size = Size(width = 360f, height = 100f)) {
+            setContent {
+                AppTheme {
+                    CommentLinkComponent(
+                        summary = CommentSummaryUM(5, true),
+                        outgoing = false,
+                        onClick = {},
+                    )
+                }
+            }
+            val button = onNodeWithTag("message_comments")
+                .assertHeightIsAtLeast(48.dp)
+                .fetchSemanticsNode().boundsInRoot
+            val label = onNodeWithText(text = "5", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val indicator = onNodeWithTag("message_comments_unread", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                expected = button.center.y,
+                actual = label.center.y,
+                absoluteTolerance = 0.5f,
+            )
+            assertEquals(
+                expected = button.center.y,
+                actual = indicator.center.y,
+                absoluteTolerance = 0.5f,
+            )
         }
     }
 }

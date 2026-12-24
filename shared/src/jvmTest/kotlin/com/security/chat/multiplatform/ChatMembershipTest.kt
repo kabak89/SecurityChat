@@ -55,6 +55,8 @@ class ChatMembershipTest {
     private val removed =
         UserChatsNM(groupChats = emptyList(), removedGroupChatIds = listOf("chat"))
     private val pending = MessageSM.Text(
+        sourceMessageId = null,
+        sourceAuthorId = null,
         id = "pending",
         chatId = "chat",
         recipients = listOf(MessageRecipientSM("owner", Status.Created)),

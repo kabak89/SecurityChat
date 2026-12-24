@@ -1,4 +1,4 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.component
+package com.security.chat.multiplatform.features.chat.ui.screens.common.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.security.chat.multiplatform.common.ui.kit.theme.AppTheme
-import com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity.MessageUM
+import com.security.chat.multiplatform.features.chat.ui.screens.common.entity.MessageUM
 import sh.calvin.autolinktext.rememberAutoLinkText
 
 @Composable
@@ -31,7 +31,7 @@ internal fun IncomingMessageComponent(
     modifier: Modifier = Modifier,
     message: MessageUM.Incoming.Text,
     showSenderName: Boolean,
-    onQuoteClicked: (String) -> Unit,
+    onQuoteClicked: ((String) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier,
@@ -71,7 +71,8 @@ internal fun IncomingMessageComponent(
             }
             Spacer(Modifier.height(8.dp))
         }
-        message.quote?.let { quote ->
+        val quote = message.quote
+        if (quote != null && onQuoteClicked != null) {
             MessageQuoteComponent(
                 modifier = Modifier.padding(start = 16.dp, bottom = 4.dp).widthIn(max = 260.dp),
                 quote = quote,
@@ -111,6 +112,7 @@ internal fun IncomingMessageComponentPreview() {
         IncomingMessageComponent(
             modifier = Modifier.background(AppTheme.colors.backgroundPrimary),
             message = MessageUM.Incoming.Text(
+                sourceMessageId = null,
                 id = "1",
                 text = "some text",
                 datetimeText = "12:10",
@@ -129,6 +131,7 @@ internal fun IncomingMessageComponentLongTextPreview() {
         IncomingMessageComponent(
             modifier = Modifier.background(AppTheme.colors.backgroundPrimary),
             message = MessageUM.Incoming.Text(
+                sourceMessageId = null,
                 id = "1",
                 text = "some text text text text text text text text text text text text",
                 datetimeText = "12:10",
@@ -147,6 +150,7 @@ internal fun IncomingMessageComponentNoSenderName() {
         IncomingMessageComponent(
             modifier = Modifier.background(AppTheme.colors.backgroundPrimary),
             message = MessageUM.Incoming.Text(
+                sourceMessageId = null,
                 id = "1",
                 text = "some text text text text text text text text text text text text",
                 datetimeText = "12:10",

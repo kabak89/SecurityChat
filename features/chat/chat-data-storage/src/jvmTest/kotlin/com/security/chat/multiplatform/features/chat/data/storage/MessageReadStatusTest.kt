@@ -407,6 +407,172 @@ class MessageReadStatusTest {
         }
     }
 
+    @Test
+    fun `comments share the counter but isolate paging read boundaries and receipt events`() {
+        runTest {
+            withStorage { storage, _ ->
+                val a = incoming(id = "a", status = Status.Read)
+                val b = incoming(id = "b", status = Status.Read)
+                val first =
+                    incoming(id = "c").copy(sourceMessageId = a.id, sourceAuthorId = a.authorId)
+                val second = first.copy(id = "d")
+                val other = first.copy(id = "e", sourceMessageId = b.id)
+                val mine = outgoing(Status.Sent).copy(
+                    id = "mine",
+                    sourceMessageId = a.id,
+                    sourceAuthorId = a.authorId,
+                )
+                storage.saveMessages(listOf(a, b, first, second, other, mine, incoming(id = "z")))
+                val counts = storage.observeUnreadCounts("me")
+                val threads = storage.observeCommentSummaries("chat", "me")
+                assertEquals(4L, counts.first()["chat"])
+                assertEquals(CommentSummarySM(3L, true), threads.first()["a"])
+                assertEquals(
+                    listOf("z", "b", "a"),
+                    storage.getNewestMessages("chat", 10).map { it.id },
+                )
+                assertEquals(
+                    listOf("mine", "d", "c"),
+                    storage.getNewestMessages(chatId = "chat", limit = 10, sourceMessageId = "a")
+                        .map { it.id },
+                )
+                suspend fun mark(id: String, source: String?) {
+                    storage.markMessagesReadUpTo(
+                        chatId = "chat", messageId = id, userId = "me", sourceMessageId = source,
+                    )
+                }
+                mark("z", "a")
+                assertEquals(4L, counts.first()["chat"])
+                mark("c", "a")
+                assertEquals(3L, counts.first()["chat"])
+                assertEquals(CommentSummarySM(3L, true), threads.first()["a"])
+                mark("d", "a")
+                assertEquals(2L, counts.first()["chat"])
+                assertEquals(CommentSummarySM(3L, false), threads.first()["a"])
+                assertEquals(
+                    listOf("c", "d"),
+                    storage.observePendingReadEvents("me").first().map { it.messageId },
+                )
+                mark("z", null)
+                assertEquals(1L, counts.first()["chat"])
+                assertEquals(CommentSummarySM(1L, true), threads.first()["b"])
+                mark("e", "b")
+                assertEquals(0L, counts.first()["chat"] ?: 0L)
+                assertEquals(CommentSummarySM(1L, false), threads.first()["b"])
+            }
+        }
+    }
+
+    @Test
+    fun `out of order delivery and source deletion never expose orphan comments`() {
+        runTest {
+            withStorage { storage, _ ->
+                val root = incoming(id = "root")
+                val child = incoming(id = "child").copy(
+                    sourceMessageId = root.id,
+                    sourceAuthorId = root.authorId,
+                )
+                val summaries = storage.observeCommentSummaries("chat", "me")
+                storage.saveMessage(child)
+                assertTrue(storage.getNewestMessages("chat", 10).isEmpty())
+                assertTrue(summaries.first().isEmpty())
+                storage.saveMessage(root)
+                storage.saveMessage(child)
+                assertEquals(CommentSummarySM(1, true), summaries.first()["root"])
+                storage.deleteMessage(
+                    chatId = "chat",
+                    messageId = "root",
+                    deletedByUserId = "wrong",
+                )
+                assertTrue(summaries.first().isNotEmpty())
+                storage.deleteMessage(chatId = "chat", messageId = "root", deletedByUserId = "peer")
+                storage.saveMessage(child.copy(id = "late"))
+                assertTrue(summaries.first().isEmpty())
+                assertEquals(null, storage.getMessage("chat", "child"))
+                assertEquals(null, storage.getMessage("chat", "late"))
+                assertTrue(storage.observeUnreadCounts("me").first().isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun `only the first delivery through socket push or mesh owns the incoming comment`() {
+        runTest {
+            withStorage { storage, _ ->
+                val root = incoming(id = "root")
+                val comment = incoming(id = "one").copy(
+                    sourceMessageId = root.id,
+                    sourceAuthorId = root.authorId,
+                )
+                storage.saveMessage(root)
+                assertEquals(listOf(comment), storage.saveSyncedMessages(listOf(comment), "me"))
+                assertTrue(storage.saveSyncedMessages(listOf(comment), "me").isEmpty())
+                assertFalse(storage.saveNewIncomingMessage(comment, "me"))
+                val other = comment.copy(id = "two")
+                assertTrue(storage.saveNewIncomingMessage(other, "me"))
+                assertTrue(storage.saveSyncedMessages(listOf(other), "me").isEmpty())
+                assertEquals(
+                    2,
+                    storage.getUnreadMessages(
+                        chatId = "chat",
+                        userId = "me",
+                        sourceMessageId = root.id,
+                    ).size,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `comment rejection and source deletion recover unsent text only once in either order`() {
+        runTest {
+            withStorage { storage, _ ->
+                val failed = storage.observeFailedComment("chat", "me")
+                for (rejectionFirst in listOf(true, false)) {
+                    val root = incoming(id = "root-$rejectionFirst")
+                    val comment = outgoing(Status.Created).copy(
+                        id = "pending-$rejectionFirst",
+                        sourceMessageId = root.id,
+                        sourceAuthorId = root.authorId,
+                    )
+                    val sent = comment.copy(
+                        id = "sent-$rejectionFirst",
+                        recipients = outgoing(Status.Sent).recipients,
+                    )
+                    storage.saveMessages(listOf(root, comment, sent))
+                    storage.deleteMessage(
+                        chatId = "chat",
+                        messageId = root.id,
+                        deletedByUserId = "someone",
+                    )
+                    assertEquals(null, failed.first())
+                    if (rejectionFirst) {
+                        storage.deleteMessage(
+                            chatId = "chat",
+                            messageId = comment.id,
+                            deletedByUserId = "me",
+                        )
+                    }
+                    storage.deleteMessage(
+                        chatId = "chat",
+                        messageId = root.id,
+                        deletedByUserId = root.authorId,
+                    )
+                    assertTrue(storage.getUnsentMessages("me").isEmpty())
+                    assertEquals(FailedCommentSM(comment.id, comment.text), failed.first())
+                    assertEquals(null, storage.observeFailedComment("chat", "other").first())
+                    storage.dismissFailedComment(comment.id, "me")
+                    storage.deleteMessage(
+                        chatId = "chat",
+                        messageId = comment.id,
+                        deletedByUserId = "me",
+                    )
+                    assertEquals(null, failed.first())
+                }
+            }
+        }
+    }
+
     private suspend fun TestScope.withStorage(
         databaseUrl: String = JdbcSqliteDriver.IN_MEMORY,
         initializeSchema: Boolean = true,
@@ -446,6 +612,8 @@ class MessageReadStatusTest {
         status: Status = Status.ReceivedByReceiver,
     ): MessageSM.Text =
         MessageSM.Text(
+            sourceMessageId = null,
+            sourceAuthorId = null,
             id = id,
             chatId = chatId,
             text = "text",

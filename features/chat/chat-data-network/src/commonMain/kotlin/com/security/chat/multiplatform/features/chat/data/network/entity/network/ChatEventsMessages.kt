@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 internal data class ChatEventsSubscribeMessage(
     val scope: String,
     val chatId: String,
+    val sourceMessageId: String?,
+    val includeComments: Boolean,
 )
 
 @Serializable

@@ -1,4 +1,4 @@
-package com.security.chat.multiplatform.features.chat.ui.screens.groupchat.entity
+package com.security.chat.multiplatform.features.chat.ui.screens.common.entity
 
 internal enum class MessageStatusUM {
     Created,
