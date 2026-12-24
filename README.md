@@ -102,13 +102,14 @@ enforce layer boundaries. See [AGENTS.md](AGENTS.md) for repository conventions 
 
 ### Prerequisites
 
-- JDK **25** for the application toolchain; build logic targets JVM **21**.
+- JDK **27** for Gradle, Kotlin, and the application toolchain. The app targets JVM **27**.
+  Build logic targets JVM **21** and compiles with the same JDK 27.
 - Android Studio and the Android SDK for Android builds. The current configuration uses compile
   SDK **37** and min SDK **26**.
 - macOS and Xcode for iOS builds. The deployment target is **iOS 15.0**.
 
-Use the included Gradle wrapper. Dependency and SDK versions are defined in
-[gradle/libs.versions.toml](gradle/libs.versions.toml).
+Set `JAVA_HOME` and the Gradle JDK in Android Studio to JDK 27. Use the included Gradle wrapper.
+Dependency and SDK versions are defined in [gradle/libs.versions.toml](gradle/libs.versions.toml).
 
 ### Android App Bundle in GitHub Actions
 

@@ -10,6 +10,12 @@ plugins {
 
 val javaVersion = JavaVersion.toVersion(libs.versions.javaVersion.get())
 
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(javaVersion.majorVersion))
+    }
+}
+
 kotlin {
     target {
         compilerOptions {

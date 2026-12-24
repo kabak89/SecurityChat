@@ -1,7 +1,7 @@
 [versions]
 #java
 # Toolchain and bytecode target for all app modules.
-javaVersion = "25"
+javaVersion = "27"
 # Bytecode target of build-logic convention plugins: they are loaded into the Gradle daemon,
 # so this is bound to the daemon JDK and intentionally decoupled from javaVersion.
 buildLogicJavaVersion = "21"

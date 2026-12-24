@@ -22,3 +22,6 @@ iosApp/iosApp/GoogleService-Info.plist
 # files for publishing
 keystore.properties
 release.keystore
+
+/build-logic/gradle/gradle-daemon-jvm.properties
+/gradle/gradle-daemon-jvm.properties
