@@ -28,8 +28,8 @@ deploymentTarget = "15.0"
 nsexceptionKt = "1.0.11"
 #ios
 
-appVersionCode = "46"
-appVrersionName = "0.7.1"
+appVersionCode = "47"
+appVrersionName = "0.8.0"
 
 decompose = "3.7.0"
 essenty-lifecycle = "2.7.1"
