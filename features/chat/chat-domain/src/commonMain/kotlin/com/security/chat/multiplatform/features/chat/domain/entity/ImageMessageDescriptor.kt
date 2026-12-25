@@ -1,6 +1,6 @@
 package com.security.chat.multiplatform.features.chat.domain.entity
 
-public data class ImageMessageDescriptor(
+public value class ImageMessageDescriptor(
     val fileId: String,
     val key: String,
     val recipients: List<String>,

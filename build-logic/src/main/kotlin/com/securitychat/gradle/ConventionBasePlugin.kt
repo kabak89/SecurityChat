@@ -19,13 +19,19 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinAndroidTarget
 class ConventionBasePlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
+        target.plugins.apply(ModuleDependencyValidationPlugin::class.java)
+
         val libs: VersionCatalog =
             target.extensions.getByType<VersionCatalogsExtension>().named("libs")
         target.plugins.apply(libs.requirePluginId("kotlinMultiplatform"))
         target.plugins.apply(libs.requirePluginId("android-kotlin-multiplatform-library"))
 
         target.tasks.withType(Test::class.java).configureEach {
-            useJUnitPlatform()
+            useJUnitPlatform {
+                if (name != UI_TEST_TASK_NAME) {
+                    excludeTags(UI_TEST_TAG)
+                }
+            }
         }
 
         target.extensions.create(
@@ -43,6 +49,14 @@ class ConventionBasePlugin : Plugin<Project> {
 
             compilerOptions {
                 optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+                /** Android Studio 2026.2.x needs the language feature name during Gradle sync. */
+                val isIdeSync =
+                    target.providers.systemProperty("idea.sync.active").orNull.toBoolean()
+                if (isIdeSync) {
+                    freeCompilerArgs.add("-XXLanguage:+FullValueClasses")
+                } else {
+                    freeCompilerArgs.add("-Xfull-value-classes")
+                }
             }
         }
 
@@ -55,6 +69,8 @@ class ConventionBasePlugin : Plugin<Project> {
     }
 
     companion object {
+        private const val JAVA_VERSION_ALIAS = "javaVersion"
+
         internal fun configureAndroid(target: Project, libs: VersionCatalog, namespace: String) {
             val compileSdkVersion = libs.requireVersionInt("android.compileSdk")
             val compileSdkMinorVersion = libs.requireVersionInt("android.compileSdkMinor")
@@ -75,21 +91,25 @@ class ConventionBasePlugin : Plugin<Project> {
             )
 
             kmp.targets.withType(KotlinAndroidTarget::class.java).configureEach {
-                compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+                compilerOptions.jvmTarget.set(
+                    JvmTarget.fromTarget(libs.requireVersion(JAVA_VERSION_ALIAS)),
+                )
             }
         }
     }
 }
 
-internal fun VersionCatalog.requireVersionInt(alias: String): Int {
+internal fun VersionCatalog.requireVersion(alias: String): String {
     return findVersion(alias)
-        .map { it.requiredVersion.toInt() }
+        .map { it.requiredVersion }
         .orElseThrow {
             IllegalStateException(
                 "Version alias \"$alias\" not found in libs (gradle/libs.versions.toml [versions])",
             )
         }
 }
+
+internal fun VersionCatalog.requireVersionInt(alias: String): Int = requireVersion(alias).toInt()
 
 internal fun VersionCatalog.requirePluginId(alias: String): String {
     val plugin: PluginDependency =

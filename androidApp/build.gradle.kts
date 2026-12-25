@@ -20,6 +20,7 @@ kotlin {
     target {
         compilerOptions {
             jvmTarget.set(JvmTarget.fromTarget(javaVersion.toString()))
+            freeCompilerArgs.add("-Xfull-value-classes")
         }
     }
 

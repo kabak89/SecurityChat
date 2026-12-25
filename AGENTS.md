@@ -115,6 +115,12 @@ The Koin scope hierarchy follows the Decompose component tree.
 - Every module applies `id("securitychat.convention.base")` and sets
   `conventionBasePlugin { namespace = "..." }`.
 - Decompose child-component contracts live in the `...component.api` package.
+- **Domain entities with value semantics** in `{name}-domain` packages under `entity` use Kotlin
+  `value class` when the primary constructor's `val` properties fully define the value. Examples
+  include `MessageAuthor`, `CommentSummary` and `CallPeerConnection`. Keep `data class` for state
+  updated through `copy()`. Use a regular class for objects with mutable state or reference
+  identity. Before migrating a type, check its consumers for `copy()`, positional destructuring
+  and reference comparisons. A `val` property does not make the contents of a collection immutable.
 - **Serialization:** Apply `kotlinxSerialization` plugin in `build.gradle.kts` of every module that
   contains classes annotated with `@Serializable` or performs serialization/deserialization (e.g.,
   using `NetworkManager` with typed responses).

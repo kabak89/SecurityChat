@@ -152,14 +152,7 @@ class CallModelTest {
         f.manager.yieldAfterConnect = true
         f.model.startCall.start()
         runCurrent()
-        f.session.eventsChannel.send(
-            CallRoomEvent.Joined(
-                "join",
-                joined.copy(
-                    connections = joined.connections + CallRoomConnection(other, false),
-                ),
-            ),
-        )
+        f.session.eventsChannel.send(CallRoomEvent.Joined("join", joinedWith(other)))
         runCurrent()
         assertTrue(f.manager.state.value.isStarted)
         assertEquals(CallConnectionState.Failed, f.manager.state.value.connections[peer])
@@ -177,7 +170,7 @@ class CallModelTest {
     fun `room presence updates participant statuses while local audio stays idle`() = runTest {
         val f = fixture()
         runCurrent()
-        val current = readyPresence.copy(
+        val current = focusedPresence(
             participants = listOf(
                 CallParticipant(id = "peer", name = "Peer", isInCall = true),
                 CallParticipant(id = "other", name = "Other", isInCall = false),
@@ -224,8 +217,7 @@ class CallModelTest {
         val f = fixture()
         f.start()
         val other = CallPeerConnection("other", "other-session")
-        val added = joined.copy(connections = joined.connections + CallRoomConnection(other, false))
-        f.session.eventsChannel.send(CallRoomEvent.Snapshot(added))
+        f.session.eventsChannel.send(CallRoomEvent.Snapshot(joinedWith(other)))
         val offer = CallSignal.Offer(other, "remote-offer")
         f.session.eventsChannel.send(CallRoomEvent.Signal("call", offer))
         runCurrent()
@@ -241,7 +233,7 @@ class CallModelTest {
     fun `late rejection for a departed peer does not end the room call`() = runTest {
         val f = fixture()
         f.start()
-        f.session.eventsChannel.send(CallRoomEvent.Snapshot(joined.copy(connections = emptyList())))
+        f.session.eventsChannel.send(CallRoomEvent.Snapshot(roomSnapshot(emptyList())))
         f.session.eventsChannel.send(CallRoomEvent.SignalRejected(peer, "UNKNOWN_PARTICIPANT"))
         runCurrent()
         assertTrue(f.manager.state.value.isStarted)
@@ -344,7 +336,7 @@ class CallModelTest {
     fun `presence transport replacement ends the call even if focus stays true`() = runTest {
         val f = fixture()
         f.start()
-        f.repo.presence.value = readyPresence.copy(connectionId = 2)
+        f.repo.presence.value = focusedPresence(connectionId = 2)
         runCurrent()
         assertEquals(CallManagerState(), f.manager.state.value)
         assertEquals(1, f.repo.closeCount)
@@ -374,6 +366,24 @@ class CallModelTest {
         assertEquals(CallStatus.Idle, f.model.getCallStatusFlow().first())
         assertEquals(0, f.manager.startCount)
         assertEquals(1, f.repo.closeCount)
+    }
+
+    @Test
+    fun `incoming signals must match both the connection id and the participant session`() {
+        runTest {
+            val f = fixture()
+            f.start()
+            val oldSession = CallPeerConnection(peer.id, "old-session")
+            val oldConnection = CallPeerConnection("old-connection", peer.participantSessionId)
+            val current = CallPeerConnection(peer.id, peer.participantSessionId)
+            for (connection in listOf(oldSession, oldConnection, current)) {
+                val signal = CallSignal.Answer(connection, "answer")
+                f.session.eventsChannel.send(CallRoomEvent.Signal("call", signal))
+            }
+            runCurrent()
+            assertEquals(listOf<CallSignal>(CallSignal.Answer(peer, "answer")), f.manager.received)
+            f.model.endCall.start().join()
+        }
     }
 
     private fun TestScope.fixture(autoJoin: Boolean = true): Fixture =
@@ -415,13 +425,7 @@ class CallModelTest {
         }
 
         suspend fun addPeer(other: CallPeerConnection) {
-            session.eventsChannel.send(
-                CallRoomEvent.Snapshot(
-                    joined.copy(
-                        connections = joined.connections + CallRoomConnection(other, false),
-                    ),
-                ),
-            )
+            session.eventsChannel.send(CallRoomEvent.Snapshot(joinedWith(other)))
             testScope.runCurrent()
             manager.state.value = manager.state.value.copy(
                 connections =
@@ -540,18 +544,40 @@ class CallModelTest {
 
     private companion object {
         val peer = CallPeerConnection("connection", "remote-session")
-        val readyPresence = CallPresence(
-            connectionId = 1,
-            isFocused = true,
-            participants = emptyList(),
-            isCallInProgress = false,
-        )
-        val joined = CallRoomSnapshot(
-            "call",
-            "local-session",
-            listOf(CallRoomConnection(peer, true)),
-            listOf(CallIceServer(listOf("turn:example.test"), "user", "password")),
-            setOf("me", "peer"),
-        )
+        val readyPresence = focusedPresence()
+        val joined = roomSnapshot(listOf(CallRoomConnection(peer, true)))
+
+        fun focusedPresence(
+            connectionId: Long = 1,
+            participants: List<CallParticipant> = emptyList(),
+            isCallInProgress: Boolean = false,
+        ): CallPresence {
+            return CallPresence(
+                connectionId = connectionId,
+                isFocused = true,
+                participants = participants,
+                isCallInProgress = isCallInProgress,
+            )
+        }
+
+        fun joinedWith(other: CallPeerConnection): CallRoomSnapshot {
+            return roomSnapshot(joined.connections + CallRoomConnection(other, false))
+        }
+
+        fun roomSnapshot(connections: List<CallRoomConnection>): CallRoomSnapshot {
+            return CallRoomSnapshot(
+                callId = "call",
+                participantSessionId = "local-session",
+                connections = connections,
+                iceServers = listOf(
+                    CallIceServer(
+                        urls = listOf("turn:example.test"),
+                        username = "user",
+                        credential = "password",
+                    ),
+                ),
+                participantUserIds = setOf("me", "peer"),
+            )
+        }
     }
 }

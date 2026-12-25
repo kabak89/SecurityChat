@@ -8,24 +8,24 @@ public sealed interface CallSignal {
 
     public val connection: CallPeerConnection
 
-    public data class Offer(
+    public value class Offer(
         override val connection: CallPeerConnection,
         val sdp: String,
     ) : CallSignal
 
-    public data class Answer(
+    public value class Answer(
         override val connection: CallPeerConnection,
         val sdp: String,
     ) : CallSignal
 
-    public data class IceCandidate(
+    public value class IceCandidate(
         override val connection: CallPeerConnection,
         val candidate: String,
         val sdpMid: String?,
         val sdpMLineIndex: Int?,
     ) : CallSignal
 
-    public data class IceGatheringComplete(
+    public value class IceGatheringComplete(
         override val connection: CallPeerConnection,
     ) : CallSignal
 }

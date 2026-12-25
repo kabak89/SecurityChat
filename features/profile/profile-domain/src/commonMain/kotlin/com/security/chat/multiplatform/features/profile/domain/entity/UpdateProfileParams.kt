@@ -1,5 +1,5 @@
 package com.security.chat.multiplatform.features.profile.domain.entity
 
-public data class UpdateProfileParams(
+public value class UpdateProfileParams(
     val name: String,
 )

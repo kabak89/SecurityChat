@@ -11,7 +11,7 @@ public sealed interface Message {
     public val status: MessageStatus
     public val quote: MessageQuote?
 
-    public data class Text(
+    public value class Text(
         override val sourceMessageId: String?,
         override val id: String,
         override val author: MessageAuthor,
@@ -23,7 +23,7 @@ public sealed interface Message {
         override val quote: MessageQuote? = null,
     ) : Message
 
-    public data class Image(
+    public value class Image(
         override val id: String,
         override val author: MessageAuthor,
         override val timestamp: Long,
