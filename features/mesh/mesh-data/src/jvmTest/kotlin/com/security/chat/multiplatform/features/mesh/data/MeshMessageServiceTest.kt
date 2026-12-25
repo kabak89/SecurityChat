@@ -53,6 +53,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.lang.reflect.Proxy
+import kotlin.jvm.java
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -251,22 +252,31 @@ class MeshMessageServiceTest {
                     ),
                 )
                 repo.incoming.send(frame(next, nextHello))
+                val messageRecipients = listOf(RecipientCiphertext(recipientId, "encrypted-key"))
+
+                fun textMessageRequest(
+                    id: String,
+                    recipients: List<RecipientCiphertext> = messageRecipients,
+                ): TextMessageRequest {
+                    return TextMessageRequest(
+                        sourceMessageId = null,
+                        sourceAuthorId = null,
+                        membershipVersion = 0L,
+                        id = id,
+                        chatId = chatId,
+                        timestamp = now,
+                        recipients = recipients,
+                        message = "encrypted-message",
+                        replyToMessageId = null,
+                    )
+                }
+
                 val message = MeshMessagePayload(
                     authorId = authorId,
                     authorDeviceId = Uuid.random().toString(),
                     createdAt = now,
                     expiresAt = now + PACKET_DURATION,
-                    message = TextMessageRequest(
-                        sourceMessageId = null,
-                        sourceAuthorId = null,
-                        membershipVersion = 0L,
-                        id = messageId,
-                        chatId = chatId,
-                        timestamp = now,
-                        recipients = listOf(RecipientCiphertext(recipientId, "encrypted-key")),
-                        message = "encrypted-message",
-                        replyToMessageId = null,
-                    ),
+                    message = textMessageRequest(messageId),
                 )
                 val messagePayload = json.encodeToString(message)
                 val packet = SignedMeshData(
@@ -301,9 +311,9 @@ class MeshMessageServiceTest {
                     message.copy(
                         authorId = ownerId,
                         authorDeviceId = deviceId,
-                        message = message.message.copy(
+                        message = textMessageRequest(
                             id = outgoingId,
-                            recipients = message.message.recipients + RecipientCiphertext(
+                            recipients = messageRecipients + RecipientCiphertext(
                                 ownerId,
                                 "author-key",
                             ),
@@ -524,8 +534,9 @@ class MeshMessageServiceTest {
                 runCurrent()
                 repo.incoming.send(frame(next, nextHello))
 
-                val waitingMessage =
-                    message.copy(message = message.message.copy(id = Uuid.random().toString()))
+                val waitingMessage = message.copy(
+                    message = textMessageRequest(Uuid.random().toString()),
+                )
                 val waitingPayload = json.encodeToString(waitingMessage)
                 val waitingPacket = SignedMeshData(
                     payload = waitingPayload,

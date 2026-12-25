@@ -121,6 +121,10 @@ The Koin scope hierarchy follows the Decompose component tree.
   updated through `copy()`. Use a regular class for objects with mutable state or reference
   identity. Before migrating a type, check its consumers for `copy()`, positional destructuring
   and reference comparisons. A `val` property does not make the contents of a collection immutable.
+- **Server requests and responses** use regular Kotlin `class` declarations with `@Serializable`
+  and `val` properties for concrete `*Request` and `*Response` DTOs. Avoid `data class` and
+  `value class` for these types. In tests, compare fields or serialized JSON and use factory
+  functions to create variants.
 - **Serialization:** Apply `kotlinxSerialization` plugin in `build.gradle.kts` of every module that
   contains classes annotated with `@Serializable` or performs serialization/deserialization (e.g.,
   using `NetworkManager` with typed responses).
@@ -208,9 +212,10 @@ project conventions:
   `return` when the function returns a value.
 - **Named arguments:** when calling a function with more than two arguments, specify the names of
   all arguments.
-- **Data class constructor parameters** may have default values only in state classes declared
-  inside subclasses of `BaseModel`. For all other data classes, including screen states, requests,
-  and responses, pass every argument explicitly, including `null` for nullable parameters.
+- **Constructor defaults** are allowed for data classes only when they represent state inside
+  subclasses of `BaseModel`. Omit defaults for all other data classes (including screen states)
+  and server request and response DTOs. Pass every argument explicitly, including `null` for
+  nullable parameters.
 - **Multiline `if`:** use curly braces around each branch when the `if` spans more than one line.
   Braces may be omitted only when the entire `if`, including its body, fits on one line.
 - **Long-lived Flow subscriptions.** Use `onEach { ... }.launchIn(scope)` when starting a

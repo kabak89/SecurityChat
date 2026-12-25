@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class CreateChatRequest(
+internal class CreateChatRequest(
     @SerialName("firstUserId") val firstUserId: String,
     @SerialName("secondUserId") val secondUserId: String,
 )

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class UserChatsResponse(
+internal class UserChatsResponse(
     @SerialName("groupChats") val groupChats: List<GroupChat>,
 ) {
 

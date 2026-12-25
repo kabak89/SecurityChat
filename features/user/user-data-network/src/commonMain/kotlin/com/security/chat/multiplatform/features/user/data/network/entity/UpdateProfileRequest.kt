@@ -4,6 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class UpdateProfileRequest(
+internal class UpdateProfileRequest(
     @SerialName("login") val login: String,
 )

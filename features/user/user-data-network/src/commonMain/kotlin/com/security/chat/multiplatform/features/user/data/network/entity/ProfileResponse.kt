@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class ProfileResponse(
+internal class ProfileResponse(
     @SerialName("id") val id: String,
     @SerialName("login") val login: String,
 )

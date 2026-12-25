@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class RegisterDeviceTokenRequest(
+internal class RegisterDeviceTokenRequest(
     @SerialName("userId") val userId: String,
     @SerialName("token") val token: String,
     @SerialName("platform") val platform: String,

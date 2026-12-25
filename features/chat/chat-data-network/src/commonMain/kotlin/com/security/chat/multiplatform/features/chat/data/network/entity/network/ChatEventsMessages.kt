@@ -32,19 +32,19 @@ internal data class MessageReadEventPayload(
 )
 
 @Serializable
-internal data class MessageDeleteRequest(val chatId: String, val messageId: String)
+internal class MessageDeleteRequest(val chatId: String, val messageId: String)
 
 @Serializable
 internal data class MessageDeletedEventPayload(val messageId: String, val deletedByUserId: String)
 
 @Serializable
-internal data class ChatEventAcknowledgementRequest(
+internal class ChatEventAcknowledgementRequest(
     val eventId: String,
     val eventType: String,
 )
 
 @Serializable
-internal data class ChatEventPublishRequest(
+internal class ChatEventPublishRequest(
     val recipientUserId: String,
     val chatId: String,
     val event: ChatEventEnvelope,

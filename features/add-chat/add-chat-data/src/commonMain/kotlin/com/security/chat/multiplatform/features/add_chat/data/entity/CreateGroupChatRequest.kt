@@ -4,6 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class CreateGroupChatRequest(
+internal class CreateGroupChatRequest(
     @SerialName("participantIds") val participantIds: List<String>,
 )

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class RemoveGroupChatParticipantRequest(
+internal class RemoveGroupChatParticipantRequest(
     @SerialName("chatId") val chatId: String,
     @SerialName("participantId") val participantId: String,
 )

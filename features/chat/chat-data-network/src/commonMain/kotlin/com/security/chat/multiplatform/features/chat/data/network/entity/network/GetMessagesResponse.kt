@@ -4,6 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class GetMessagesResponse(
+internal class GetMessagesResponse(
     @SerialName("messages") val messages: List<ChatMessage>,
 )

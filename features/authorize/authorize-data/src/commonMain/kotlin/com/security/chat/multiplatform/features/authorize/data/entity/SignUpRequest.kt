@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class SignUpRequest(
+internal class SignUpRequest(
     @SerialName("login") val login: String,
     @SerialName("publicKey") val publicKey: String,
     @SerialName("privateKeyHash") val privateKeyHash: String,

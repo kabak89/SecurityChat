@@ -131,13 +131,10 @@ class TokenManagerTest {
     @Test
     fun `lost response retries the same request and saves the cached server result`() = runTest {
         withFixture { f ->
-            var accepted: RefreshRequest? = null
-            f.handler = { request ->
-                if (accepted == null) {
-                    accepted = request
+            f.handler = {
+                if (f.requests.size == 1) {
                     Reply(HttpStatusCode.ServiceUnavailable, "Response lost after rotation")
                 } else {
-                    assertEquals(accepted, request)
                     f.success()
                 }
             }
@@ -145,6 +142,7 @@ class TokenManagerTest {
             assertEquals(newTokens, f.manager.refreshTokens())
             assertEquals(2, f.requests.size)
             assertTrue(f.requests.first().requestId.isNotBlank())
+            assertRefreshRequestEquals(f.requests[0], f.requests[1])
             assertEquals(0, f.logoutCount)
         }
     }
@@ -163,7 +161,7 @@ class TokenManagerTest {
             runCurrent()
             assertEquals(newTokens, caller.await())
             assertEquals(2, f.requests.size)
-            assertEquals(f.requests[0], f.requests[1])
+            assertRefreshRequestEquals(f.requests[0], f.requests[1])
             assertEquals(0, f.logoutCount)
         }
     }
@@ -176,11 +174,11 @@ class TokenManagerTest {
             assertFailsWith<NetworkError> { f.manager.refreshTokens() }
             val pending = f.requests.first()
             assertEquals(3, f.requests.size)
-            assertTrue(f.requests.all { it == pending })
+            f.requests.forEach { assertRefreshRequestEquals(pending, it) }
             assertEquals(0, f.logoutCount)
             f.handler = { f.success() }
             assertEquals(newTokens, f.newManager().refreshTokens())
-            assertEquals(pending, f.requests.last())
+            assertRefreshRequestEquals(pending, f.requests.last())
         }
     }
 
@@ -351,13 +349,18 @@ class TokenManagerTest {
         }
     }
 
+    private fun assertRefreshRequestEquals(expected: RefreshRequest, actual: RefreshRequest) {
+        assertEquals(expected.refreshToken, actual.refreshToken)
+        assertEquals(expected.requestId, actual.requestId)
+    }
+
     private class Fixture(private val scope: TestScope) {
         val settings = MemorySettings()
         val requests = mutableListOf<RefreshRequest>()
         val authorizationHeaders = mutableListOf<String?>()
         var requestHandler: suspend (String?) -> Reply = { Reply(HttpStatusCode.OK, "{}") }
         var logoutCount = 0
-        var handler: suspend (RefreshRequest) -> Reply = { success() }
+        var handler: suspend () -> Reply = { success() }
         private val dispatcher = StandardTestDispatcher(scope.testScheduler)
         private val appScope = CoroutineScope(
             scope.backgroundScope.coroutineContext +
@@ -370,9 +373,8 @@ class TokenManagerTest {
                     val reply = if (request.url.encodedPath == "/refresh") {
                         val body = (request.body as OutgoingContent.ByteArrayContent)
                             .bytes().decodeToString()
-                        val payload = Json.decodeFromString<RefreshRequest>(body)
-                        requests += payload
-                        handler(payload)
+                        requests += Json.decodeFromString<RefreshRequest>(body)
+                        handler()
                     } else {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         authorizationHeaders += authorization

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class ImageMessageResponse(
+internal class ImageMessageResponse(
     @SerialName("id") override val id: String,
     @SerialName("key") override val key: String,
     @SerialName("authorId") override val authorId: String,

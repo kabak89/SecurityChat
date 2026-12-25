@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class FindUserResponse(
+internal class FindUserResponse(
     @SerialName("userId") val userId: String,
     @SerialName("login") val login: String,
     @SerialName("publicKey") val publicKey: String,

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class SendMessageRequest(
+internal class SendMessageRequest(
     @SerialName("type") val type: String,
     @SerialName("message") val message: String,
 )
